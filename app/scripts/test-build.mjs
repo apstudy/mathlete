@@ -15,7 +15,9 @@
 // Usage, from the mathlete repo root, after build-all.sh (or both build.sh):
 //   node app/scripts/test-build.mjs [--site shellbros.pages.dev | mathlete.pages.dev |
 //        shellbros.github.io | apstudy.github.io/mathlete] [--server dev] [--headed]
-//        [--no-play] [--out <dir>]
+//        [--no-play] [--out <dir>] [--allow-live]
+// --headed leaves the window open for a person to play until they close it. The github.io
+// sites reach the LIVE servers whatever --server says (see SITES), so they need --allow-live.
 //
 // Exit code 0 only when: the menus load, Play reaches a match (the ammo counter shows), no file
 // from our sites or CDN paths is missing or fails, and no game file loads from an old pinned build.
@@ -32,11 +34,14 @@ const SHELLBROS = path.resolve(MATHLETE, '../shellbros.github.io');
 // shortcut: Playwright comes from the Chocabloc checkout on David's Mac; set SHELL_TEST_PLAYWRIGHT_ROOT on another machine.
 const PLAYWRIGHT_ROOT = process.env.SHELL_TEST_PLAYWRIGHT_ROOT || '/Users/davidbrabbins/Documents/Bluewizard/Education/Chocabloc';
 
+// liveSockets: GitHub Pages serves no WebSockets, so checker.js points the sockets at the
+// mathlete.pages.dev relay, and that wins over ?portalTest. A github.io run therefore talks to the
+// LIVE servers, whatever --server says: it needs --allow-live (for after the live update).
 const SITES = {
 	'shellbros.pages.dev': { origin: 'https://shellbros.pages.dev', base: '/', dir: SHELLBROS },
-	'shellbros.github.io': { origin: 'https://shellbros.github.io', base: '/', dir: SHELLBROS },
+	'shellbros.github.io': { origin: 'https://shellbros.github.io', base: '/', dir: SHELLBROS, liveSockets: true },
 	'mathlete.pages.dev': { origin: 'https://mathlete.pages.dev', base: '/', dir: MATHLETE },
-	'apstudy.github.io/mathlete': { origin: 'https://apstudy.github.io', base: '/mathlete/', dir: MATHLETE },
+	'apstudy.github.io/mathlete': { origin: 'https://apstudy.github.io', base: '/mathlete/', dir: MATHLETE, liveSockets: true },
 };
 const CDN_REPOS = {
 	'shellbros/shellbros.github.io': SHELLBROS,
@@ -63,7 +68,7 @@ function fail (msg) {
 }
 
 function parseArgs (argv) {
-	const opts = { site: 'shellbros.pages.dev', server: 'dev', headed: false, play: true, out: null };
+	const opts = { site: 'shellbros.pages.dev', server: 'dev', headed: false, play: true, out: null, allowLive: false };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === '--site') opts.site = argv[++i];
@@ -71,10 +76,14 @@ function parseArgs (argv) {
 		else if (a === '--headed') opts.headed = true;
 		else if (a === '--no-play') opts.play = false;
 		else if (a === '--out') opts.out = argv[++i];
+		else if (a === '--allow-live') opts.allowLive = true;
 		else fail(`unknown argument: ${a}`);
 	}
 	if (!SITES[opts.site]) fail(`--site must be one of: ${Object.keys(SITES).join(', ')}`);
 	if (!SERVERS.includes(opts.server)) fail(`--server must be one of: ${SERVERS.join(', ')}`);
+	if (SITES[opts.site].liveSockets && !opts.allowLive) {
+		fail(`${opts.site} sends its sockets to the LIVE servers through the mathlete.pages.dev relay (checker.js), ignoring --server. Add --allow-live to run it anyway; a build newer than live gets the wrong-version message there.`);
+	}
 	return opts;
 }
 
@@ -95,9 +104,16 @@ function localFile (dir, urlPath) {
 	try { return fs.statSync(file).isFile() ? file : null; } catch { return null; }
 }
 
-function serve (route, file, cors) {
-	const headers = { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' };
-	if (cors) headers['access-control-allow-origin'] = '*';
+// The headers that change what a browser does with a file, as the real hosts send them: both send
+// nosniff (so JSON in a <script> tag is refused, not run); jsDelivr adds CORS and CORP.
+function serve (route, file, cdn) {
+	const headers = {
+		'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	};
+	if (cdn) Object.assign(headers, { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'timing-allow-origin': '*' });
+	else headers['referrer-policy'] = 'strict-origin-when-cross-origin';
 	return route.fulfill({ status: 200, headers, body: fs.readFileSync(file) });
 }
 
@@ -232,6 +248,12 @@ async function main () {
 		console.log(`Screenshots: ${out}`);
 		console.log(ok ? '\nPASS' : '\nFAIL');
 		process.exitCode = ok ? 0 : 1;
+
+		// --headed: the window stays open for a person to play on; closing it ends the run.
+		if (opts.headed) {
+			console.log('\nThe browser stays open: play, then close the window to finish.');
+			await new Promise(resolve => { page.once('close', resolve); browser.once('disconnected', resolve); });
+		}
 	} finally {
 		await browser.close();
 	}
