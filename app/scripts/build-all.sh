@@ -33,11 +33,14 @@ GAME="$UPSTREAM/game"
 EXPECTED_BRANCH="${SHELL_EXPECTED_BRANCH:-portalBranch}"
 BUILD_URL="${BUILD_URL:-localhost}"
 DO_PUSH=0
+SKIP_COMPILE=0
 
 for arg in "$@"; do
     case "$arg" in
         --push) DO_PUSH=1 ;;
-        *) echo -e "${RED}Unknown argument: $arg${NC}"; echo "Usage: build-all.sh [--push]"; exit 1 ;;
+        # ss-deploy compiles the game itself (no sudo) right before this; the freshness check below still runs
+        --skip-compile) SKIP_COMPILE=1 ;;
+        *) echo -e "${RED}Unknown argument: $arg${NC}"; echo "Usage: build-all.sh [--push] [--skip-compile]"; exit 1 ;;
     esac
 done
 
@@ -110,14 +113,19 @@ echo -e "${GREEN}$BUILD_URL/index.php returns 200${NC}"
 # `sudo -v` primes credentials up front so there is exactly one prompt, and the
 # `1` answers compile.sh's "Do items need to be vaulted?" with No.
 # ============================================
-banner "Compiling game (one sudo prompt)"
+if [ "$SKIP_COMPILE" -eq 1 ]; then
+    banner "Compile skipped (--skip-compile)"
+    echo -e "${YELLOW}Using the bundle already compiled in $GAME (checked for freshness below)${NC}"
+else
+    banner "Compiling game (one sudo prompt)"
 
-echo -e "${YELLOW}Priming sudo...${NC}"
-sudo -v
+    echo -e "${YELLOW}Priming sudo...${NC}"
+    sudo -v
 
-cd "$GAME"
-printf '1\n' | sudo ./compile.sh live compress
-cd "$ROOT"
+    cd "$GAME"
+    printf '1\n' | sudo ./compile.sh live compress
+    cd "$ROOT"
+fi
 
 BUNDLE="$GAME/home/js/shellshock.js"
 if [ ! -f "$BUNDLE" ]; then
