@@ -141,7 +141,7 @@ async function main () {
 	fs.mkdirSync(out, { recursive: true });
 
 	const r = {
-		siteLocal: 0, cdnLocal: 0, cdnOld: [], missing: [], known: [], httpErrors: [], failed: [],
+		siteLocal: 0, cdnLocal: 0, cdnOld: [], missing: [], known: [], httpErrors: [], failed: [], cancelled: [],
 		consoleErrors: [], pageErrors: [], sockets: [], connectLines: [], wrongVersion: false,
 	};
 	const note = (list, item) => { if (!list.includes(item)) list.push(item); };
@@ -179,7 +179,13 @@ async function main () {
 		const page = await context.newPage();
 		const ours = u => u.startsWith(site.origin) || u.includes('cdn.jsdelivr.net/gh/') || u.includes(`${opts.server}.shellshock.io`);
 		page.on('response', res => { if (res.status() >= 400 && ours(res.url())) noteUnlessKnown(r.httpErrors, `${res.status()} ${res.url()}`, res.url()); });
-		page.on('requestfailed', req => { if (ours(req.url())) note(r.failed, `${req.failure()?.errorText} ${req.url()}`); });
+		// ERR_ABORTED is the page cancelling its own request (a download timeout, or menu downloads
+		// dropped when a match starts), not the host failing it: listed, not failed.
+		page.on('requestfailed', req => {
+			if (!ours(req.url())) return;
+			const why = req.failure()?.errorText || '';
+			note(why === 'net::ERR_ABORTED' ? r.cancelled : r.failed, `${why} ${req.url()}`);
+		});
 		page.on('pageerror', e => note(r.pageErrors, String(e.message || e).slice(0, 300)));
 		page.on('console', msg => {
 			const t = msg.text();
@@ -240,6 +246,7 @@ async function main () {
 		list('Known gaps (data/, left out on purpose; not failed)', r.known);
 		list('HTTP errors (our sites, CDN, server)', r.httpErrors);
 		list('Failed requests (our sites, CDN, server)', r.failed);
+		list('Cancelled by the page (not failed)', r.cancelled);
 		list('Page sockets', r.sockets.map(s => `${s.url}${s.error ? ' ERROR ' + s.error : ''}${s.closed ? ' (closed)' : ''}`));
 		list('Connect log lines', r.connectLines);
 		list('Page errors', r.pageErrors);
