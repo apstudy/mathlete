@@ -107,7 +107,7 @@ The web server must answer. `makeShellhome.sh` will not fail loudly if it can't
 reach this.
 
 ```bash
-curl -s -u eggs:thatwasntandy \
+curl -s -u "$SS_SITE_LOGIN" \
   -o /dev/null \
   -w "localhost: %{http_code}\n" \
   localhost/index.php

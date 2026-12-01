@@ -60,6 +60,10 @@ echo -e "${CYAN}╚════════════════════�
 # misconfiguration costs nothing instead of half a build.
 # ============================================
 banner "Pre-flight"
+if [ -z "${SS_SITE_LOGIN:-}" ]; then
+    echo -e "${RED}Error: set SS_SITE_LOGIN to the dev site login (user:password)${NC}"
+    exit 1
+fi
 
 for d in "$MATHLETE" "$SHELLBROS" "$GAME"; do
     if [ ! -d "$d" ]; then
@@ -89,7 +93,7 @@ for repo in "$SHELLBROS" "$MATHLETE"; do
 done
 
 HTTP_CODE="$(curl -s -o /dev/null -w "%{http_code}" \
-    -u eggs:thatwasntandy --max-time 10 "$BUILD_URL/index.php" || echo "000")"
+    -u "$SS_SITE_LOGIN" --max-time 10 "$BUILD_URL/index.php" || echo "000")"
 if [ "$HTTP_CODE" != "200" ]; then
     echo -e "${RED}Error: $BUILD_URL/index.php returned $HTTP_CODE, expected 200${NC}"
     echo -e "${YELLOW}makeShellHome.sh curls this to generate index.html and will not${NC}"

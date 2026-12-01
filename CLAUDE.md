@@ -78,7 +78,7 @@ Preconditions (`build-all.sh` handles the first two for you):
    the CDN base it injects and which asset rewriter it runs. Override for a one-off with
    `SHELL_EXPECTED_BRANCH=<branch>`.
 3. **A real terminal.** The compile needs sudo and answers an interactive prompt.
-4. **A web server answering `localhost/index.php`** (basic auth `eggs:thatwasntandy`).
+4. **A web server answering `localhost/index.php`** (basic auth: the dev site login, read from `SS_SITE_LOGIN`; never written into a file).
    The build curls it to produce `index.html`.
 
 Builds are **sequential, never parallel** — both repos sync through the same
