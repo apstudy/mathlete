@@ -286,6 +286,21 @@ git rev-parse main master
 git log origin/main..main --oneline
 ```
 
+**5. Does it play?** `test-build.mjs` opens the real site address in a browser but
+serves the site and both CDN repos from the local builds, so nothing has to be
+pushed. `?portalTest=dev` points services and the matchmaker at dev, and game
+sockets go through the real `mathlete.pages.dev` relay. It clicks Play, waits for
+a match, and fails on any missing file, failed request, old-build game file or
+wrong-version message. Screenshots land in `--out` (default: a temp folder).
+
+```bash
+node app/scripts/test-build.mjs --site shellbros.pages.dev --server dev
+```
+
+`--site` also takes `mathlete.pages.dev`, `shellbros.github.io` and
+`apstudy.github.io/mathlete`; `--headed` shows the browser so a person can play.
+Each run signs in anonymously, so it makes one anonymous account on that server.
+
 ## After a successful build
 
 ```bash
