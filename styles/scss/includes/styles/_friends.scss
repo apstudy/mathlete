@@ -1,0 +1,566 @@
+/* ----------------------------------------------------------------- Friends (card 2589) -- */
+
+#friendsPopup {
+	padding: var(--ss-space-lg);
+}
+
+.friends-anon-nudge {
+	width: 60%;
+	margin: var(--ss-space-sm) auto;
+}
+
+.friends-status-wrap {
+	min-height: 1.5em;
+}
+
+/* Title, tabs and any banner stay put; everything else scrolls inside here.
+   min-height:0 is load-bearing - without it a flex child refuses to shrink
+   below its content and the scrolling never starts. */
+.friends-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+.friends-title {
+	text-align: center;
+	font-size: 1.5em;
+	margin: 0 0 var(--ss-space-sm) 0;
+}
+
+/* Above the tabs, not inside a tab body: it is true whichever tab is showing. */
+.friends-invite-banner {
+	width: 100%;
+	background: var(--ss-yolk);
+	color: var(--ss-white);
+	border: 0;
+	padding: var(--ss-space-sm) var(--ss-space-md);
+	margin-bottom: var(--ss-space-sm);
+	font-weight: 700;
+}
+
+.friends-tabs {
+	gap: var(--ss-space-sm);
+	justify-content: center;
+	margin-bottom: var(--ss-space-sm);
+}
+
+/* Sits with the name, so showing it never reflows the actions cell. Muted is a
+   quiet state by design - the point of a mute is that nothing shouts about it. */
+.friend-muted {
+	background: none;
+	border: 0;
+	padding: 0 0 0 var(--ss-space-sm);
+	color: var(--ss-blue1);
+	font-size: 0.85em;
+}
+
+.friends-tab {
+	min-width: 7em;
+	padding: var(--ss-space-sm) var(--ss-space-md);
+	margin: 0;
+	font-size: 0.9em;
+}
+
+.friends-tab.selected {
+	background: var(--ss-yolk);
+	color: var(--ss-blue5);
+}
+
+.friends-tab-star {
+	position: absolute;
+	top: -0.4em;
+	right: -0.4em;
+	color: var(--ss-yolk);
+}
+
+/* One table with a sticky header, not a split thead and tbody. Splitting them
+   let the body's scrollbar narrow its rows while the header kept full width, so
+   the columns drifted apart and the headings collided.
+
+   The min-height is enough to look like a table without leaving a hole under a
+   single friend. */
+.friends-table-wrap {
+	min-height: 4.5em;
+	max-height: 13em;
+	overflow-y: auto;
+}
+
+.friends-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+/* nowrap matters: table-layout is fixed, so a heading that does not fit is cut
+   off rather than widening its column. Column widths are percentages for the
+   same reason - see the note on .friend-stat below. */
+.friends-table th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	font-size: 0.7em;
+	color: var(--ss-blue1);
+	background: var(--ss-blue5);
+	text-align: left;
+	padding: 0.2em 0.4em;
+	white-space: nowrap;
+}
+
+.friends-table th.friend-stat {
+	text-align: right;
+}
+
+.friend-row {
+	height: 1.7em;
+	background: var(--ss-blue4);
+}
+
+.friend-row:nth-child(even) {
+	background: var(--ss-blue3);
+}
+
+.friend-row:hover:not(.friend-row-empty) {
+	color: var(--ss-yolk);
+}
+
+.friend-row td {
+	padding: 0 var(--ss-space-sm);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Percentages, not em. A width in em resolves against the element's OWN
+   font-size, and the header cells run at 0.7em while the body cells run at 1em
+   - so the same `width: 4em` produced two different widths, table-layout:fixed
+   took the header's (the narrower one), and DEATHS and STREAK were clipped.
+   Percentages are immune to that mismatch. */
+/* The stat columns are sized by their HEADINGS, not their values - the numbers
+   are short but "DEATHS" and "STREAK" are not, and nowrap + fixed layout cuts a
+   heading that does not fit rather than wrapping it. 8% left DEATHS a fraction
+   short and clipped its S. The extra comes out of NAME, which has the slack. */
+.friend-gutter { width: 5%; }
+.friend-stat   { width: 11%; text-align: right; }
+.friend-actions{ width: 18%; text-align: right; }
+
+.friend-name {
+	cursor: pointer;
+}
+
+.friend-nickname-field {
+	width: 100%;
+	font-size: 0.9em;
+	padding: 0 0.3em;
+}
+
+.friend-dot {
+	display: inline-block;
+	width: 0.6em;
+	height: 0.6em;
+	border-radius: 50%;
+	background: var(--ss-blue2);
+}
+
+.friend-dot.is-online {
+	background: #4caf50;
+}
+
+/* Row actions are always visible. They used to appear only on row hover, which
+   hid the fact that a peep could be removed or joined at all - and on a touch
+   screen there is no hover, so in the CrazyGames and Poki embeds they could not
+   be reached at all.
+
+   Opacity now says one thing only: whether the button does anything. Full
+   strength means available, 0.4 means not. That is also why the disabled rule
+   sits on the button with nothing competing for it - the earlier pairing of
+   `.friend-row:hover .friend-join` (0-3-0) against `.friend-join[disabled]`
+   (0-2-0) meant the hover rule won and greying out never showed. */
+.friend-actions button {
+	background: none;
+	border: 0;
+	padding: 0 0.2em;
+	transition: opacity 0.15s ease;
+}
+
+.friend-actions button[disabled] {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.friend-remove { color: var(--ss-red0); }
+.friend-accept { color: #4caf50; }
+
+.friends-status {
+	font-size: 0.8em;
+	margin: var(--ss-space-sm) 0 0 0;
+}
+
+.friends-action-row {
+	gap: var(--ss-space-sm);
+	align-items: center;
+	margin-top: var(--ss-space-sm);
+	flex-wrap: wrap;
+}
+
+.friend-code-panel {
+	background: var(--ss-blue4);
+	padding: var(--ss-space-sm);
+	margin-top: var(--ss-space-sm);
+	display: grid;
+	gap: var(--ss-space-sm);
+}
+
+.friend-code-panel h5 {
+	font-size: 0.8em;
+	margin: 0 0 0.2em 0;
+}
+
+.friend-code-panel .ss_button {
+	font-size: 0.8em;
+	padding: 0.3em 0.7em;
+}
+
+.friend-code-field {
+	flex: 1 1 auto;
+	min-width: 8em;
+	font-size: 0.85em;
+	padding: 0.2em 0.4em;
+}
+
+/* .friend-settings carries no styles of its own - layout comes from the shared
+   utilities on the element (f_row f_wrap-wrap align-items-center gap-1
+   ss_margintop). The class is kept as a name for the block, not a hook. */
+
+/* Its own full-width line. Sharing a row with the checkboxes left no room for
+   either, and the heading ended up sitting under the input. */
+.friend-display-name {
+	flex: 1 0 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6em;
+	margin-top: 0.5em;
+	justify-content: center;
+}
+
+/* Dark blue, not the default h5 orange (Trello #2658): this row sits on the popup's light blue,
+   where orange measured about 1.4:1. Dark blue is 4.8:1 against the lightest part. */
+.friend-display-name h5 {
+	flex: 0 0 auto;
+	font-size: 0.8em;
+	margin: 0;
+	white-space: nowrap;
+	color: var(--ss-blue5);
+}
+
+/* Sized like .friend-code-field. With no width of its own the input fell back
+   to the browser default of roughly 20 characters, which clipped both the
+   placeholder and a full-length 24-character name. */
+.friend-display-name .ss_field {
+	flex: 1 1 auto;
+	min-width: 10em;
+	max-width: 22em;
+	font-size: 0.85em;
+	padding: 0.2em 0.4em;
+}
+
+.friend-display-name .ss_button {
+	font-size: 0.8em;
+	padding: 0.3em 0.7em;
+}
+
+/* Bottom-left, opposite the request badge, because an invite and a pile of
+   pending requests can both be true and must not stack on each other. */
+.btn-peeps .invite-flag {
+	position: absolute;
+	bottom: -0.3em;
+	left: -0.3em;
+	font-size: 0.7em;
+	color: var(--ss-yolk);
+	text-shadow: 0 0 0.25em var(--ss-black);
+}
+
+.btn-peeps .peeps-badge {
+	position: absolute;
+	top: -0.3em;
+	right: -0.3em;
+	min-width: 1.3em;
+	height: 1.3em;
+	line-height: 1.3em;
+	border-radius: 0.65em;
+	background: var(--ss-red0);
+	color: var(--ss-white);
+	font-size: 0.7em;
+	font-weight: 700;
+	text-align: center;
+}
+
+/* The green state is a signal, not decoration - keep the change obvious against
+   the neutral blue of its neighbours. */
+.btn-peeps {
+	transition: background-color 0.25s ease;
+}
+
+/* One slot, two meanings - keep the colours that told them apart. Green is
+   "walk straight in", blue is "ask first". Box and hover behaviour come from
+   .friend-actions button above. */
+.friend-enter.is-join { color: #4caf50; }
+.friend-enter.is-ask  { color: var(--ss-blue1); }
+
+.friends-action-message {
+	margin-top: var(--ss-space-sm);
+}
+
+.friend-invite {
+	color: var(--ss-yolk);
+}
+
+.friend-invite-row {
+	display: grid;
+	grid-template-columns: 8em 1fr auto;
+	gap: var(--ss-space-md);
+	align-items: center;
+	background: var(--ss-blue4);
+	padding: var(--ss-space-md);
+	margin-bottom: var(--ss-space-sm);
+	color: var(--ss-white);
+}
+
+.friend-invite-map {
+	height: 5em;
+	background-size: cover;
+	background-position: center;
+	background-color: var(--ss-blue3);
+	margin: 0;
+	position: relative;
+}
+
+.friend-invite-map figcaption {
+	position: absolute;
+	bottom: 0;
+	width: 100%;
+	background: rgba(0, 0, 0, 0.55);
+	color: var(--ss-white);
+	font-size: 0.75em;
+	text-align: center;
+}
+
+.friend-invite-meta {
+	font-size: 0.85em;
+}
+
+.friend-invite-meta span + span::before {
+	content: ' \00b7 ';
+}
+
+@media (max-aspect-ratio: 4/3) {
+	.friend-invite-row {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* Bottom-right, clear of the chat box and the respawn CTA, and above the HUD.
+   pointer-events is set explicitly because the game screen turns them off for
+   its overlay layer. */
+.friend-invite-toast {
+	position: absolute;
+	right: 1em;
+	bottom: 8em;
+	z-index: 6;
+	background: rgba(12, 87, 111, 0.92);
+	border: var(--ss-common-border-width) solid var(--ss-blue5);
+	color: var(--ss-white);
+	padding: var(--ss-space-md);
+	max-width: 16em;
+	pointer-events: auto;
+}
+
+.friend-invite-toast .f_row {
+	margin-top: var(--ss-space-sm);
+}
+
+/* No map card on an ask, so it does not need the thumbnail column. */
+.friend-ask-row {
+	grid-template-columns: 1fr auto;
+}
+
+/* The invite popup (card 2605). Two columns - who is asking on the left, what
+   they are asking you into on the right - with the paging arrow outside both so
+   it does not shift the layout when a second invite turns up. */
+.friend-invite-popup {
+	grid-template-columns: auto 1fr 1fr auto;
+	color: var(--ss-white);
+	padding: var(--ss-space-md);
+}
+
+/* Every item names its own column. The arrows are v-if, not v-show, so with a
+   single invite they are absent from the DOM entirely - and auto-placement then
+   slid the two panels left into tracks 1 and 2, leaving the empty 1fr track 3
+   to swallow half the popup while the match panel squeezed its chips down to
+   "5...". Explicit columns make the layout identical whichever arrows exist:
+   both auto tracks collapse to nothing and the panels split the width evenly. */
+.friend-invite-prev   { grid-column: 1; }
+.friend-invite-offer  { grid-column: 2; }
+.friend-invite-match  { grid-column: 3; }
+.friend-invite-next   { grid-column: 4; }
+
+/* The shout, with a tail pointing down at the name below it. */
+.friend-invite-shout {
+	position: relative;
+	background: var(--ss-white);
+	color: var(--ss-yolk);
+	font-size: 2em;
+	line-height: 1.1;
+	padding: 0.2em 0.6em !important;
+	letter-spacing: 0.02em;
+}
+
+/* A rotated square, not the usual border triangle.
+   The border recipe leaves width and height at auto and relies on the box
+   staying 0x0 for the three borders to meet at a point. Give that box any width
+   and the "triangle" flattens into a full-width white band - which is what the
+   hairline across the popup was. A square with its own dimensions cannot
+   collapse that way, and the half tucked under the bubble is the same white, so
+   what shows below the edge is an identical tail. */
+.friend-invite-shout::after {
+	content: '';
+	position: absolute;
+	top: 100%;
+	left: 25%;
+	width: 0.5em;
+	height: 0.5em;
+	margin: -0.25em 0 0 -0.25em;
+	background: var(--ss-white);
+	transform: rotate(45deg);
+}
+
+.friend-invite-position {
+	font-size: 0.8em;
+	letter-spacing: 0.08em;
+}
+
+.friend-invite-from {
+	background: var(--ss-yolk);
+	color: var(--ss-white);
+	padding: var(--ss-space-sm) var(--ss-space-md);
+}
+
+/* The sender picked this name, so it can be long and it can be anything.
+   Wrapping beats an ellipsis here - you need to know who is asking. */
+.friend-invite-from h4 {
+	font-size: 1.3em;
+	line-height: 1.1;
+	overflow-wrap: anywhere;
+}
+
+.friend-invite-from p {
+	font-size: 0.8em;
+	text-transform: uppercase;
+}
+
+/* Deliberately quiet. Blocking somebody is a real control, but it is not what
+   the popup is for, so it reads as a link rather than a third choice. */
+.friend-invite-block {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: var(--ss-blue1);
+	font-size: 0.75em;
+	text-decoration: underline;
+}
+
+.friend-invite-card {
+	height: 8em;
+	background-size: cover;
+	background-position: center;
+	background-color: var(--ss-blue3);
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.friend-invite-card-name {
+	font-size: 1.6em;
+	line-height: 1.1;
+	text-align: center;
+	color: var(--ss-white);
+	padding: 0 var(--ss-space-sm);
+}
+
+/* Mode and server take what they need, the player count takes the rest - it is
+   the one that changes while you are looking at it. */
+.friend-invite-chips {
+	grid-template-columns: auto 1fr auto;
+	align-items: stretch;
+}
+
+.friend-invite-chip {
+	background: var(--ss-blue5);
+	color: var(--ss-white);
+	font-size: 0.8em;
+	padding: 0.25em 0.6em;
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: default;
+}
+
+.friend-invite-chip-players {
+	background: var(--ss-yolk);
+}
+
+.friend-invite-prev,
+.friend-invite-next {
+	background: none;
+	border: 0;
+	padding: 0 var(--ss-space-sm);
+	line-height: 1;
+}
+
+/* Width, not aspect ratio. This started as a copy of .friend-invite-row's
+   4/3 query, but aspect ratio says nothing about whether two columns fit: an
+   ordinary desktop window with devtools open goes squarer than 4:3 while still
+   being far wider than this popup needs, which is why the same invite could
+   look horizontal one moment and vertical the next. The side-by-side layout
+   wants roughly two 16em panels plus the arrows and the popup's own padding.
+   Below that it stacks, which is the fallback rather than the design.
+
+   The panels go full width and the two arrows share a row beneath them, which
+   is why `order` is needed: the back button comes first in the DOM so that it
+   sits on the left in the wide layout, and without reordering it would land
+   above the INVITE! header here. */
+@media (max-width: 48em) {
+	.friend-invite-popup {
+		grid-template-columns: 1fr 1fr;
+		justify-items: center;
+	}
+
+	.friend-invite-offer {
+		order: 1;
+		grid-column: 1 / -1;
+	}
+
+	.friend-invite-match {
+		order: 2;
+		grid-column: 1 / -1;
+		width: 100%;
+	}
+
+	/* Columns are re-pointed, not inherited: this grid has two tracks, and the
+	   wide layout's `grid-column: 4` would invent a phantom fourth. */
+	.friend-invite-prev {
+		order: 3;
+		grid-column: 1;
+		justify-self: end;
+	}
+
+	.friend-invite-next {
+		order: 4;
+		grid-column: 2;
+		justify-self: start;
+	}
+}

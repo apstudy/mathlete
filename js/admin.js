@@ -92,7 +92,14 @@
     hitMeHardBoiled_: 158,
     playerInfo_: 159,
     challengeCompleted_: 160,
-    eggOrgGameStats_: 161
+    eggOrgGameStats_: 161,
+    // R71: no payload. The next addPlayer_ in the same message carries a name the server already judged, so the browser
+    // skips its old isBadWord check on it. Last in the list so no other code changes; old clients ignore it.
+    nameChecked_: 162,
+    // Friends List (card 2589): MUST stay last. Codes are reassigned by key order
+    // below, so inserting anywhere else renumbers every later code and breaks
+    // compatibility between an old client and a new server.
+    friendRequestByUniqueId_: 163
   };
   var i = 0;
   Object.keys(CommCode).forEach((k) => {
@@ -264,6 +271,7 @@
     "linkToEggOrg",
     "linkToTwitch",
     "linksToCreateGame",
+    "linksToGiftsPopup",
     "image"
   ];
   initSettings();
@@ -500,6 +508,10 @@
     var shown = data;
     if (action === "setTurnstileBundle") {
       shown = Object.assign({}, data, { text: "[hidden]" });
+    } else if (action === "chatFilterTest") {
+      shown = Object.assign({}, data, { text: "[hidden]" });
+    } else if (action === "chatFilterSetAiKey") {
+      shown = Object.assign({}, data, { key: "[hidden]" });
     } else if (action === "setTurnstileCloudflare") {
       shown = Object.assign({}, data, { token: "[hidden]" });
     } else if (action === "setTurnstileSlack") {
@@ -936,6 +948,13 @@
       markDirty("Ads", false);
     }, "Premium featured tags");
     PremFeatured.appendChild(premFeatSelect);
+    addSmallHeader(PremFeatured, "Gift popup look", "left");
+    const giftThemeSelect = addSelect("idisidisidgift", [["default", "Default"], ["christmas", "Christmas"]], houseAds.giftPopupTheme === "christmas" ? "christmas" : "default", (newVal) => {
+      houseAds.giftPopupTheme = newVal;
+      change();
+      markDirty("Ads", false);
+    }, "Gift popup look");
+    PremFeatured.appendChild(giftThemeSelect);
     specialTagStuff.appendChild(specialItemsTag);
     specialTagStuff.appendChild(socialMediaIcon);
     specialTagStuff.appendChild(PremFeatured);
@@ -1175,7 +1194,9 @@
     }
     function changedLink(td) {
       var tr = td.parentElement;
-      for (var i2 = 5; i2 < 18; i2++) {
+      var firstLink = adNewsColumns.indexOf("link");
+      var lastLink = adNewsColumns.indexOf("image");
+      for (var i2 = firstLink; i2 < lastLink; i2++) {
         var cell = tr.children[i2];
         if (cell != td) {
           var el = cell.firstChild;
@@ -1292,10 +1313,14 @@
     page.appendChild(tabBar);
     var trackerPane = addRow(page, "badguys-tabbody");
     var turnstilePane = addRow(page, "badguys-tabbody");
+    var wordsPane = addRow(page, "badguys-tabbody");
     var views = [
       { id: "tracker", label: "Badguys", pane: trackerPane },
-      { id: "turnstile", label: "Turnstile", pane: turnstilePane }
+      { id: "turnstile", label: "Turnstile", pane: turnstilePane },
+      { id: "words", label: "Words", pane: wordsPane }
     ];
+    var friendsPane = addRow(page, "badguys-tabbody");
+    views.push({ id: "friends", label: "Friends", pane: friendsPane });
     views.forEach((v) => {
       v.tab = document.createElement("div");
       v.tab.textContent = v.label;
@@ -1304,6 +1329,10 @@
     });
     function showView(id) {
       badguysView = id;
+      if (id === "words" && !wordsPane.chatFilterLoaded) {
+        wordsPane.chatFilterLoaded = true;
+        renderChatFilterWords(wordsPane);
+      }
       views.forEach((v) => {
         v.tab.className = "badguys-tab" + (v.id === id ? " badguys-tab-on" : "");
         v.pane.style.display = v.id === id ? "" : "none";
@@ -1312,9 +1341,17 @@
     showView(badguysView);
     var turnstileRefreshRow = addRow(turnstilePane);
     var turnstileRow = addRow(turnstilePane);
-    addButton(turnstileRefreshRow, "Refresh", "green", () => renderTurnstile(turnstileRow));
+    var clientIpRow = addRow(turnstilePane);
+    addButton(turnstileRefreshRow, "Refresh", "green", () => {
+      renderTurnstile(turnstileRow);
+      renderClientIp(clientIpRow);
+    });
     turnstileRow.innerText = "Loading Turnstile...";
     renderTurnstile(turnstileRow);
+    clientIpRow.innerText = "Loading player IP...";
+    renderClientIp(clientIpRow);
+    friendsPane.innerText = "Loading friends presence...";
+    renderFriendsPresence(friendsPane);
     var signupRow = addRow(trackerPane);
     signupRow.innerText = "Loading signup abuse...";
     renderSignupAbuse(signupRow);
@@ -1520,6 +1557,10 @@
         container.appendChild(errorEl);
       }
       container.appendChild(turnstileModeButtons(container, failed ? null : result.mode));
+      turnstileAskOldSection(container, failed ? null : result.askOldClients === true);
+      turnstileRefuseBadSiteKeySection(container, failed ? null : result.refuseBadSiteKey === true);
+      turnstileStallScriptsSection(container, failed ? null : result.stallScripts === true);
+      turnstileStallFakeTokensSection(container, failed ? null : result.stallFakeTokens === true);
       if (failed) return;
       turnstileAutoSection(container, result);
       var counts = result.counts || {};
@@ -1908,6 +1949,20 @@
     slackBox.style.width = "500px";
     addRow(container).appendChild(slackBox);
     addButton(container, "Save", "blue", () => turnstileSaveSlack(container, slackBox));
+    var alertsOn = result.slackAlertsOn !== false;
+    var alertsCaption = document.createElement("div");
+    alertsCaption.innerText = alertsOn ? "Slack alerts: on." : "Slack alerts: off. Every alert (bursts, Cloudflare problems, the domain sync, the player IP check) only goes to the services log; the webhook stays saved.";
+    container.appendChild(alertsCaption);
+    var alertsRow = document.createElement("div");
+    [{ on: true, label: "Alerts on" }, { on: false, label: "Alerts off" }].forEach((o) => {
+      var current = o.on === alertsOn;
+      var button = addButton(alertsRow, o.label, current ? "green" : "blue", () => turnstileSetSlackAlerts(container, o.on));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    container.appendChild(alertsRow);
   }
   function turnstileSyncStatusLines(status) {
     if (!status) return ["Last run: not run yet"];
@@ -1939,6 +1994,10 @@
     if (!url) return;
     requestAction("setTurnstileSlack", { url }, (data) => turnstileAfterSet(container, data));
   }
+  function turnstileSetSlackAlerts(container, on) {
+    if (!on && !confirm("Slack alerts will only go to the services log until they are turned back on. Continue?")) return;
+    requestAction("setTurnstileSlackAlerts", { on }, (data) => turnstileAfterSet(container, data));
+  }
   function turnstileSyncNow(container) {
     requestAction("syncTurnstileNow", {}, (data) => turnstileAfterSet(container, data));
   }
@@ -1954,6 +2013,94 @@
     });
     return row;
   }
+  function turnstileAskOldSection(container, on) {
+    var header2 = document.createElement("h4");
+    header2.innerText = "Ask old clients";
+    container.appendChild(header2);
+    var caption = document.createElement("div");
+    caption.innerText = "Watch only lets sign-ins with no platform (old game clients) in without the check, and the scripted sign-ups of November 2026 come in that way. On: Watch only asks them too and refuses those that don't pass, as Block does; everyone else stays on Watch only. Off: let them in, as before. It applies in Watch only and in Auto while it watches (Block asks them anyway).";
+    container.appendChild(caption);
+    var row = document.createElement("div");
+    [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
+      var current = o.on === on;
+      var button = addButton(row, o.label, current ? "green" : "blue", () => turnstileSetAskOld(container, o.on));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    container.appendChild(row);
+  }
+  function turnstileRefuseBadSiteKeySection(container, on) {
+    var header2 = document.createElement("h4");
+    header2.innerText = "Refuse fake site keys";
+    container.appendChild(header2);
+    var caption = document.createElement("div");
+    caption.innerText = `Our game always answers the check with one of our Turnstile site keys. A script making up a token sends a key that isn't ours ("badSiteKey"), and Watch only lets it in anyway. On: refuse those, as Block does; everyone else stays on Watch only. Off: let them in, as before. In November 2026 a script got 291 accounts in 50 minutes this way, while about 1 real sign-in in 12 hours had such a key.`;
+    container.appendChild(caption);
+    var row = document.createElement("div");
+    [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
+      var current = o.on === on;
+      var button = addButton(row, o.label, current ? "green" : "blue", () => turnstileSetRefuseBadSiteKey(container, o.on));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    container.appendChild(row);
+  }
+  function turnstileStallScriptsSection(container, on) {
+    var header2 = document.createElement("h4");
+    header2.innerText = "Stall scripts";
+    container.appendChild(header2);
+    var caption = document.createElement("div");
+    caption.innerText = "Every browser says which site it comes from. A sign-in that doesn't, and answers the check with a fake token, is a script. On: ask it once more, then go silent: no account, and no refusal or message it could learn from. This takes priority over Refuse fake site keys for those sign-ins. Off: Watch only lets it in, as before.";
+    container.appendChild(caption);
+    var row = document.createElement("div");
+    [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
+      var current = o.on === on;
+      var button = addButton(row, o.label, current ? "green" : "blue", () => turnstileSetStallScripts(container, o.on));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    container.appendChild(row);
+  }
+  function turnstileSetStallScripts(container, on) {
+    if (on && !confirm("In Watch only, sign-ins with no site and a fake token will get no account and no answer. Continue?")) return;
+    requestAction("setTurnstileStallScripts", { on }, (data) => turnstileAfterSet(container, data));
+  }
+  function turnstileStallFakeTokensSection(container, on) {
+    var header2 = document.createElement("h4");
+    header2.innerText = "Stall fake tokens";
+    container.appendChild(header2);
+    var caption = document.createElement("div");
+    caption.innerText = "Like Stall scripts, for every sign-in, with a site or not: an answer whose token Cloudflare calls invalid, whose site key isn't ours, or that Cloudflare says has a wrong secret while other players passed on the same key in the last 2 minutes, is asked once more, then goes silent: no account, and no refusal it could learn from. An expired or reused token on its own, which a real browser can send, is never stalled; the second ask waits the full 2 minutes, so a slow Chromebook can answer. Off: Watch only lets it in, as before.";
+    container.appendChild(caption);
+    var row = document.createElement("div");
+    [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
+      var current = o.on === on;
+      var button = addButton(row, o.label, current ? "green" : "blue", () => turnstileSetStallFakeTokens(container, o.on));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    container.appendChild(row);
+  }
+  function turnstileSetStallFakeTokens(container, on) {
+    if (on && !confirm("In Watch only, any sign-in that answers with a fake token will get no account and no answer. Continue?")) return;
+    requestAction("setTurnstileStallFakeTokens", { on }, (data) => turnstileAfterSet(container, data));
+  }
+  function turnstileSetRefuseBadSiteKey(container, on) {
+    if (on && !confirm("In Watch only, sign-ins that answer the check with a site key that isn't ours will be refused. Continue?")) return;
+    requestAction("setTurnstileRefuseBadSiteKey", { on }, (data) => turnstileAfterSet(container, data));
+  }
+  function turnstileSetAskOld(container, on) {
+    if (on && !confirm("In Watch only, sign-ins with no platform will be asked to pass the check and refused if they don't. Continue?")) return;
+    requestAction("setTurnstileAskOldClients", { on }, (data) => turnstileAfterSet(container, data));
+  }
   function turnstileSetMode(container, mode) {
     if (mode === "enforce" && !confirm("New players who can't pass the check won't be able to create an account. Continue?")) return;
     if (mode === "auto" && !confirm("Auto switches to Block by itself when a swarm of new accounts fails the check. While it blocks, new players who can't pass won't be able to create an account. Continue?")) return;
@@ -1965,6 +2112,77 @@
     if (!text.trim()) return;
     requestAction("setTurnstileBundle", { text }, (data) => turnstileAfterSet(container, data));
   }
+  var CLIENT_IP_ADMIN_MODES = [
+    { mode: "off", label: "Off" },
+    { mode: "shadow", label: "Shadow (measure only)" },
+    { mode: "on", label: "On" }
+  ];
+  function renderClientIp(container) {
+    requestAction("getClientIp", {}, (data) => {
+      hideSpinner();
+      container.innerHTML = "";
+      var header2 = document.createElement("h3");
+      header2.innerText = "Player IP";
+      container.appendChild(header2);
+      var caption = document.createElement("div");
+      caption.innerText = "Which IP services uses for a player: today's, from a header the player can fake, or the one nginx verified with Cloudflare. Off: today's IP. This is the kill switch: every services process follows within 5 seconds. Shadow: today's IP, while counting what On would change. On: the verified IP, falling back to today's whenever nginx didn't send one. Counts are for the past 24 hours.";
+      container.appendChild(caption);
+      var result = data.result || { ok: false, error: "No answer from services" };
+      var failed = result.ok === false;
+      if (failed) {
+        var errorEl = document.createElement("div");
+        errorEl.innerText = result.error || "Could not read the player IP settings";
+        container.appendChild(errorEl);
+      }
+      container.appendChild(clientIpModeButtons(container, failed ? null : result.mode));
+      if (failed) return;
+      var lines = [];
+      lines.push("Secret from nginx: " + (result.secretSet ? "set" : "not set (services uses today's IP until it is)"));
+      lines.push("Cloudflare ranges fetched: " + (result.rangesFetchedAt ? new Date(result.rangesFetchedAt).toLocaleString() : "never (services uses its built-in copy)"));
+      var s = result.shadow;
+      if (!s) {
+        lines.push("Counts: could not be read");
+      } else {
+        var kinds = ["same", "list", "differs", "missing", "cloudflare"];
+        var total = kinds.reduce((sum, k) => sum + (s[k] || 0), 0);
+        lines.push("Direct connections: " + total + (total ? " (" + kinds.map((k) => k + " " + s[k] + ", " + Math.round(100 * s[k] / total) + "%").join("; ") + ")" : ""));
+        lines.push("Sign-in limits for the IP On would use: would trip 20 in 30 s " + s.wouldTripFast + " times, 4 in 120 s " + s.wouldTripSlow + " times. Busiest: " + s.maxFast + " in 30 s, " + s.maxSlow + " in 120 s. Switch On only when both would-trip counts are 0.");
+      }
+      lines.push("Changes: " + (result.changes.length ? result.changes.slice().reverse().map((c) => new Date(c.at).toLocaleString() + " " + c.mode + " by " + c.adminId).join(", ") : "none in the last 30 days"));
+      lines.forEach((text) => {
+        var el = document.createElement("div");
+        el.innerText = text;
+        container.appendChild(el);
+      });
+      (result.alerts || []).forEach((text) => {
+        var el = document.createElement("div");
+        el.innerText = text;
+        el.style.color = "#c00";
+        container.appendChild(el);
+      });
+    });
+  }
+  function clientIpModeButtons(container, currentMode) {
+    var row = document.createElement("div");
+    CLIENT_IP_ADMIN_MODES.forEach((m) => {
+      var current = m.mode === currentMode;
+      var button = addButton(row, m.label, current ? "green" : "blue", () => clientIpSetMode(container, m.mode));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    return row;
+  }
+  function clientIpSetMode(container, mode) {
+    if (mode === "on" && !confirm("Services will use the Cloudflare-verified player IP. Continue?")) return;
+    requestAction("setClientIpMode", { mode }, (data) => {
+      hideSpinner();
+      var result = data.result;
+      if (!result || result.ok !== true) alert(result && result.error || "The change was not saved");
+      renderClientIp(container);
+    });
+  }
   function turnstileAfterSet(container, data) {
     hideSpinner();
     var result = data.result;
@@ -1972,6 +2190,52 @@
       alert(result && result.error || "The change was not saved");
     }
     renderTurnstile(container);
+  }
+  function renderFriendsPresence(container) {
+    requestAction("getFriendsPresence", {}, (data) => {
+      hideSpinner();
+      container.innerHTML = "";
+      var header2 = document.createElement("h3");
+      header2.innerText = "Friends presence";
+      container.appendChild(header2);
+      var caption = document.createElement("div");
+      caption.innerText = "Whether friends lists show who is online and in a match, with join and invite. On: shown. Off: friends lists still work, but everyone reads as offline and invites are refused. A change reaches every server within 5 seconds, with no restart. Players already connected show as online from their next match report (about 20 s) or when they reconnect.";
+      container.appendChild(caption);
+      var result = data.result || { ok: false, error: "No answer from services" };
+      var on = null;
+      if (result.ok === false) {
+        var errorEl = document.createElement("div");
+        errorEl.innerText = result.error || "Could not read the presence switch";
+        container.appendChild(errorEl);
+      } else {
+        on = result.on === true;
+        var state = document.createElement("div");
+        state.innerText = "Now: " + (on ? "on" : "off") + (result.saved === "unset" ? " (never set: the build default, " + (result.defaultOn ? "on" : "off") + ")" : "");
+        container.appendChild(state);
+      }
+      var row = document.createElement("div");
+      [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
+        var current = o.on === on;
+        var button = addButton(row, o.label, current ? "green" : "blue", () => friendsPresenceSet(container, o.on));
+        if (current) {
+          button.style.opacity = "1";
+          button.style.fontWeight = "bold";
+        }
+      });
+      container.appendChild(row);
+      var refreshRow = document.createElement("div");
+      addButton(refreshRow, "Refresh", "green", () => renderFriendsPresence(container));
+      container.appendChild(refreshRow);
+    });
+  }
+  function friendsPresenceSet(container, on) {
+    if (on && !confirm("Friends lists will show who is online and in a match, and players can invite each other. Continue?")) return;
+    requestAction("setFriendsPresence", { on }, (data) => {
+      hideSpinner();
+      var result = data.result;
+      if (!result || result.ok !== true) alert(result && result.error || "The change was not saved");
+      renderFriendsPresence(container);
+    });
   }
   var ipBans = [];
   var playerBans = [];
@@ -2142,6 +2406,456 @@
         return () => openPlayerDataFromPlayerId(playerId);
       }(parseInt(td.innerText, 10));
     }
+  }
+  var CHAT_FILTER_FILTERS = [
+    ["list", [["any", "All lists"], ["bad", "Bad"], ["good", "Good"], ["protected", "Protected"]]],
+    ["source", [["any", "All sources"], ["seed", "Seed"], ["admin", "Admin"], ["ai", "AI"]]],
+    ["status", [["any", "Any status"], ["live", "Live"], ["waiting", "Waiting"], ["removed", "Removed"]]],
+    ["match_mode", [["any", "Inside or whole"], ["inside", "Inside words"], ["whole", "Whole piece"]]]
+  ];
+  var CHAT_FILTER_SORTS = [["recent", "Newest change"], ["hits", "Most hits"], ["word", "A to Z"]];
+  var CHAT_FILTER_MODES = ["off", "log", "rules", "on"];
+  var CHAT_FILTER_AI_NO_ANSWER = ["bad", "off", "nokey", "capped", "busy", "timeout", "error"];
+  function chatFilterEl(parent, tag, text) {
+    const el = document.createElement(tag);
+    if (text !== void 0) el.textContent = text;
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function chatFilterButton(parent, label, color, onclick) {
+    const el = chatFilterEl(parent, "button", label);
+    if (color) el.className = color;
+    el.onclick = onclick;
+    return el;
+  }
+  function chatFilterSelect(parent, options) {
+    const el = chatFilterEl(parent, "select");
+    options.forEach((o) => {
+      const opt = chatFilterEl(el, "option", o[1]);
+      opt.value = o[0];
+    });
+    return el;
+  }
+  function chatFilterTableEl(parent, headings) {
+    const table = chatFilterEl(parent, "table");
+    const tr = table.createTHead().insertRow();
+    headings.forEach((h) => chatFilterEl(tr, "th", h));
+    return table.createTBody();
+  }
+  function chatFilterSum(dayCounts, prefix) {
+    let total = 0;
+    Object.keys(dayCounts || {}).forEach((key) => {
+      if (key.indexOf(prefix) === 0) total += Number(dayCounts[key]) || 0;
+    });
+    return total;
+  }
+  function chatFilterByReason(dayCounts, prefix) {
+    const parts = [];
+    Object.keys(dayCounts || {}).sort().forEach((key) => {
+      if (key.indexOf(prefix) === 0 && dayCounts[key]) parts.push(key.slice(prefix.length) + " " + dayCounts[key]);
+    });
+    return parts.join(", ") || "\u2014";
+  }
+  function chatFilterOthers(dayCounts, prefix) {
+    const others = {};
+    Object.keys(dayCounts || {}).forEach((key) => {
+      if (key.indexOf(prefix) !== 0) return;
+      const rest = key.slice(prefix.length);
+      if (rest === "checked" || /^(block|unsure|allow)\./.test(rest)) return;
+      others[key] = Number(dayCounts[key]) || 0;
+    });
+    return others;
+  }
+  function chatFilterWithNotSaved(total, parts) {
+    const shown = parts.filter((e) => e[1]).map((e) => e[1] + " " + e[0]);
+    return total + (shown.length ? " (" + shown.join(", ") + ")" : "");
+  }
+  function chatFilterPercent(part, whole) {
+    return whole > 0 ? Math.round(part * 1e3 / whole) / 10 + "%" : "\u2014";
+  }
+  function renderChatFilterWords(pane) {
+    pane.textContent = "";
+    const ui = { query: {}, page: 1, loadId: 0, settingsOk: false };
+    const top = chatFilterEl(addRow(pane), "div");
+    chatFilterEl(top, "h3", "Words");
+    chatFilterButton(top, "Refresh", "green", () => load());
+    const message = addRow(pane);
+    message.style.color = "red";
+    const showMessage = (text, color) => {
+      message.style.color = color || "red";
+      message.textContent = text || "";
+    };
+    const settingsRow = addRow(pane);
+    chatFilterEl(settingsRow, "h3", "Settings");
+    const settingsNotice = chatFilterEl(settingsRow, "div");
+    settingsNotice.style.color = "red";
+    const modeRow = chatFilterEl(settingsRow, "div");
+    const modeRadios = {};
+    const modeLabels = {};
+    CHAT_FILTER_MODES.forEach((mode) => {
+      const label = chatFilterEl(modeRow, "label");
+      label.style.marginRight = "14px";
+      const radio = chatFilterEl(label, "input");
+      radio.type = "radio";
+      radio.name = "chatFilterMode";
+      radio.value = mode;
+      modeRadios[mode] = radio;
+      modeLabels[mode] = chatFilterEl(label, "span", " " + mode);
+    });
+    chatFilterEl(settingsRow, "div", "log: checks and counts, hides nothing new \xB7 rules: the server hides rule hits, the old list decides unsure ones \xB7 on: rules plus the AI");
+    const domainRow = chatFilterEl(settingsRow, "div");
+    chatFilterEl(domainRow, "span", "Allowed link domains (comma-separated): ");
+    const domainsInput = chatFilterEl(domainRow, "input");
+    domainsInput.type = "text";
+    domainsInput.size = 40;
+    const saveButton = chatFilterButton(domainRow, "Save settings", "green", () => {
+      const mode = CHAT_FILTER_MODES.find((m) => modeRadios[m].checked);
+      if (!mode) return showMessage("Pick a mode first");
+      const allowedDomains = domainsInput.value.split(",").map((s) => s.trim()).filter(Boolean);
+      const ai = {
+        model: aiModel.value,
+        blockAt: Number(aiBlockAt.value),
+        pieceAt: Number(aiPieceAt.value),
+        autoAdd: aiAutoAdd.value,
+        holdMs: Number(aiHoldMs.value),
+        dailyCap: Number(aiDailyCap.value)
+      };
+      requestAction("chatFilterSetSettings", { mode, allowedDomains, ai }, (data) => {
+        hideSpinner();
+        if (data.chatFilterError) return showMessage(data.chatFilterError);
+        load(true);
+        showMessage("Settings saved" + (data.note ? ". " + data.note : ""), "green");
+      });
+    });
+    const aiArea = chatFilterEl(settingsRow, "div");
+    chatFilterEl(aiArea, "h4", "AI");
+    const aiNumber = (label, step, min, max) => {
+      const wrap = chatFilterEl(aiArea, "div");
+      chatFilterEl(wrap, "span", label + " ");
+      const input = chatFilterEl(wrap, "input");
+      input.type = "number";
+      input.step = step;
+      input.min = min;
+      input.max = max;
+      return input;
+    };
+    const aiLine = (label, options) => {
+      const wrap = chatFilterEl(aiArea, "div");
+      chatFilterEl(wrap, "span", label + " ");
+      return chatFilterSelect(wrap, options);
+    };
+    const aiModel = aiLine("Model:", [["off", "off"], ["decision1", "decision1"]]);
+    const aiBlockAt = aiNumber("Block threshold (0.05 to 0.95):", "0.05", 0.05, 0.95);
+    const aiPieceAt = aiNumber("Piece threshold (0.5 to 0.99):", "0.01", 0.5, 0.99);
+    const aiAutoAdd = aiLine("Auto-add words as:", [["waiting", "waiting"], ["live", "live"]]);
+    const aiHoldMs = aiNumber("Hold time ms (300 to 3000):", "100", 300, 3e3);
+    const aiDailyCap = aiNumber("Daily cap, calls (0 to 1000000):", "1000", 0, 1e6);
+    const aiKeyNote = chatFilterEl(aiArea, "div");
+    aiKeyNote.style.color = "red";
+    chatFilterEl(aiArea, "div", "Only use a paid-tier key: kids' chat goes to Google.");
+    const keyRow = chatFilterEl(aiArea, "div");
+    const keyStatus = chatFilterEl(keyRow, "span", "AI key: not saved ");
+    const keyInput = chatFilterEl(keyRow, "input");
+    keyInput.type = "password";
+    keyInput.autocomplete = "new-password";
+    keyInput.size = 40;
+    function sendKey(key) {
+      keyInput.value = "";
+      requestAction("chatFilterSetAiKey", { key }, (data) => {
+        hideSpinner();
+        keyInput.value = "";
+        if (data.chatFilterError) return showMessage(data.chatFilterError);
+        load(true);
+        showMessage(key === "" ? "AI key cleared" : "AI key saved", "green");
+      });
+    }
+    chatFilterButton(keyRow, "Save key", "green", () => sendKey(keyInput.value));
+    chatFilterButton(keyRow, "Clear key", "red", () => sendKey(""));
+    aiModel.onchange = () => drawKeyNote();
+    function drawKeyNote() {
+      aiKeyNote.textContent = aiModel.value === "decision1" && ui.aiKeySet === false ? 'No AI key saved: every AI check answers "no key".' : "";
+    }
+    const countsRow = addRow(pane);
+    const filterRow = addRow(pane);
+    chatFilterEl(filterRow, "span", "Show: ");
+    const filterSelects = {};
+    CHAT_FILTER_FILTERS.forEach((f) => {
+      filterSelects[f[0]] = chatFilterSelect(filterRow, f[1]);
+      filterSelects[f[0]].onchange = () => newQuery();
+    });
+    chatFilterEl(filterRow, "span", "  Sort: ");
+    const sortSelect = chatFilterSelect(filterRow, CHAT_FILTER_SORTS);
+    sortSelect.onchange = () => newQuery();
+    chatFilterEl(filterRow, "span", "  Search: ");
+    const searchInput = chatFilterEl(filterRow, "input");
+    searchInput.type = "text";
+    searchInput.maxLength = 40;
+    searchInput.onkeydown = (e) => {
+      if (e.key === "Enter") newQuery();
+    };
+    chatFilterButton(filterRow, "Search", "green", () => newQuery());
+    const listRow = addRow(pane);
+    const addArea = addRow(pane);
+    chatFilterEl(addArea, "h3", "Add");
+    const addForm = chatFilterEl(addArea, "div");
+    const addWord = chatFilterEl(addForm, "input");
+    addWord.type = "text";
+    addWord.placeholder = "word";
+    addWord.maxLength = 64;
+    const addMatch = chatFilterSelect(addForm, [["inside", "inside words"], ["whole", "whole piece only"]]);
+    const addList = chatFilterSelect(addForm, [["bad", "bad list"], ["good", "good list"], ["protected", "protected"]]);
+    const addResult = chatFilterEl(addArea, "div");
+    function sendAdd(warnedRequest) {
+      const request = warnedRequest ? Object.assign({}, warnedRequest, { confirm: true }) : { word: addWord.value, list: addList.value, match_mode: addMatch.value };
+      requestAction("chatFilterAdd", request, (data) => {
+        hideSpinner();
+        addResult.textContent = "";
+        addResult.style.color = "red";
+        if (data.chatFilterError) {
+          addResult.textContent = data.chatFilterError;
+        } else if (data.chatFilterWarning) {
+          chatFilterEl(addResult, "div", data.chatFilterWarning);
+          const blocks = data.blocks || [];
+          chatFilterEl(addResult, "div", blocks.length ? "Would block: " + blocks.join(", ") : "Would block nothing listed");
+          chatFilterButton(addResult, "Add anyway", "red", () => sendAdd(request));
+        } else {
+          addResult.style.color = "green";
+          addResult.textContent = "Saved as " + data.word + (data.note ? ". " + data.note : "");
+          addWord.value = "";
+          ui.page = 1;
+          load();
+        }
+      });
+    }
+    [addWord, addMatch, addList].forEach((el) => {
+      el.addEventListener("input", () => {
+        addResult.textContent = "";
+      });
+      el.addEventListener("change", () => {
+        addResult.textContent = "";
+      });
+    });
+    chatFilterButton(addForm, "Add", "green", () => sendAdd(null));
+    const testArea = addRow(pane);
+    chatFilterEl(testArea, "h3", "Test");
+    const testForm = chatFilterEl(testArea, "div");
+    const testInput = chatFilterEl(testForm, "input");
+    testInput.type = "text";
+    testInput.size = 40;
+    testInput.maxLength = 128;
+    testInput.placeholder = "type a message or name";
+    const testKind = chatFilterSelect(testForm, [["chat", "chat"], ["name", "name"]]);
+    const testResult = chatFilterEl(testArea, "div");
+    function runTest() {
+      testResult.style.color = "red";
+      testResult.textContent = "";
+      requestAction("chatFilterTest", { text: testInput.value, kind: testKind.value }, (data) => {
+        hideSpinner();
+        if (data.chatFilterError) {
+          testResult.textContent = data.chatFilterError;
+          return;
+        }
+        testResult.style.color = "";
+        testResult.textContent = String(data.verdict).toUpperCase() + ": " + data.reason + (data.word ? " (" + data.word + ")" : "");
+      });
+    }
+    chatFilterButton(testForm, "Check", "green", runTest);
+    testInput.onkeydown = (e) => {
+      if (e.key === "Enter") runTest();
+    };
+    function drawSettings(data) {
+      const mode = data.mode;
+      ui.settingsOk = CHAT_FILTER_MODES.indexOf(mode) !== -1;
+      settingsNotice.textContent = ui.settingsOk ? "" : "Settings couldn't be loaded \u2014 try again";
+      saveButton.disabled = !ui.settingsOk;
+      const ai = data.ai || {};
+      aiModel.value = ai.model || "off";
+      aiBlockAt.value = ai.blockAt === void 0 ? "" : ai.blockAt;
+      aiPieceAt.value = ai.pieceAt === void 0 ? "" : ai.pieceAt;
+      aiAutoAdd.value = ai.autoAdd || "waiting";
+      aiHoldMs.value = ai.holdMs === void 0 ? "" : ai.holdMs;
+      aiDailyCap.value = ai.dailyCap === void 0 ? "" : ai.dailyCap;
+      ui.aiKeySet = data.aiKeySet;
+      keyStatus.textContent = data.aiKeySet === true ? "AI key: saved " : data.aiKeySet === false ? "AI key: not saved " : "AI key: unknown ";
+      drawKeyNote();
+      CHAT_FILTER_MODES.forEach((m) => {
+        modeRadios[m].checked = m === mode;
+        modeLabels[m].textContent = " " + m + (m === mode ? " (current)" : "");
+      });
+      domainsInput.value = (data.allowedDomains || []).join(", ");
+    }
+    function drawCounts(counts) {
+      countsRow.textContent = "";
+      chatFilterEl(countsRow, "h3", "Last 7 days");
+      drawCountTable(counts, "chat.", "Chat");
+      drawCountTable(counts, "name.", "Names");
+      drawAiTable(counts);
+    }
+    function drawAiTable(counts) {
+      chatFilterEl(countsRow, "h4", "AI");
+      const body = chatFilterTableEl(countsRow, ["Day (UTC)", "Calls", "Chat allow", "Chat block", "Chat no answer", "Names allow", "Names block", "Names remembered", "Names no answer", "Time fast", "Time ok", "Time slow", "Time late", "Words added live", "Words added waiting", "Good words added", "Words failed"]);
+      const days = Object.keys(counts || {}).sort().reverse();
+      if (!days.length) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 17;
+        cell.textContent = "No counts available";
+        return;
+      }
+      days.forEach((day) => {
+        const c = counts[day] || {};
+        const n = (key) => Number(c[key]) || 0;
+        const noAnswer = (kind) => CHAT_FILTER_AI_NO_ANSWER.reduce((sum, r) => sum + n("ai." + kind + "." + r), 0);
+        const cells = [
+          day,
+          n("ai.calls") + (n("ai.pieces.calls") ? " (" + n("ai.pieces.calls") + " for pieces)" : ""),
+          n("ai.chat.allow"),
+          n("ai.chat.block") + n("ai.chat.refused"),
+          noAnswer("chat"),
+          n("ai.name.allow"),
+          n("ai.name.block") + n("ai.name.refused"),
+          n("ai.name.remembered"),
+          noAnswer("name"),
+          n("ai.time.fast"),
+          n("ai.time.ok"),
+          n("ai.time.slow"),
+          n("ai.time.late"),
+          n("ai.add.live"),
+          n("ai.add.waiting"),
+          chatFilterWithNotSaved(n("ai.good.waiting"), [["failed", n("ai.good.failed")], ["dropped", n("ai.good.dropped")], ["capped", n("ai.good.capped")]]),
+          chatFilterWithNotSaved(n("ai.add.failed"), [["dropped", n("ai.add.dropped")], ["capped", n("ai.add.capped")]])
+        ];
+        const tr = body.insertRow();
+        cells.forEach((v) => {
+          tr.insertCell().textContent = v;
+        });
+      });
+    }
+    function drawCountTable(counts, prefix, title) {
+      chatFilterEl(countsRow, "h4", title);
+      const body = chatFilterTableEl(countsRow, ["Day (UTC)", "Checked", "Blocked by reason", "Would go to AI", "AI share", "Other"]);
+      const days = Object.keys(counts || {}).sort().reverse();
+      let totalChecked = 0, totalAi = 0;
+      const totalBlocked = {};
+      const totalOther = {};
+      days.forEach((day) => {
+        const c = counts[day] || {};
+        const checked = Number(c[prefix + "checked"]) || 0;
+        const ai = chatFilterSum(c, prefix + "unsure.");
+        const other = chatFilterOthers(c, prefix);
+        totalChecked += checked;
+        totalAi += ai;
+        Object.keys(c).forEach((key) => {
+          if (key.indexOf(prefix + "block.") === 0) totalBlocked[key] = (totalBlocked[key] || 0) + (Number(c[key]) || 0);
+        });
+        Object.keys(other).forEach((key) => {
+          totalOther[key] = (totalOther[key] || 0) + other[key];
+        });
+        const tr2 = body.insertRow();
+        tr2.insertCell().textContent = day;
+        tr2.insertCell().textContent = checked;
+        tr2.insertCell().textContent = chatFilterByReason(c, prefix + "block.");
+        tr2.insertCell().textContent = ai;
+        tr2.insertCell().textContent = chatFilterPercent(ai, checked);
+        tr2.insertCell().textContent = chatFilterByReason(other, prefix);
+      });
+      if (!days.length) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 6;
+        cell.textContent = "No counts available";
+        return;
+      }
+      const tr = body.insertRow();
+      tr.style.fontWeight = "bold";
+      tr.insertCell().textContent = "Total";
+      tr.insertCell().textContent = totalChecked;
+      tr.insertCell().textContent = chatFilterByReason(totalBlocked, prefix + "block.");
+      tr.insertCell().textContent = totalAi;
+      tr.insertCell().textContent = chatFilterPercent(totalAi, totalChecked);
+      tr.insertCell().textContent = chatFilterByReason(totalOther, prefix);
+    }
+    function setStatus(word, status) {
+      requestAction("chatFilterSetStatus", { id: word.id, status }, (data) => {
+        hideSpinner();
+        if (data.chatFilterError) return showMessage(data.chatFilterError);
+        showMessage(data.note || "", "green");
+        load(true);
+      });
+    }
+    function drawWords(data) {
+      const words = data.words || [];
+      listRow.textContent = "";
+      const body = chatFilterTableEl(listRow, ["Word", "List", "Source", "Status", "Match", "Score", "Model", "Added", "Modified", "Hits", ""]);
+      if (!words.length) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 11;
+        cell.textContent = "No words";
+      }
+      words.forEach((w) => {
+        const tr = body.insertRow();
+        if (w.status === "removed") tr.style.opacity = "0.5";
+        tr.insertCell().textContent = w.word;
+        tr.insertCell().textContent = w.list;
+        tr.insertCell().textContent = w.source;
+        tr.insertCell().textContent = w.status;
+        tr.insertCell().textContent = w.match_mode === "whole" ? "whole piece" : "inside words";
+        tr.insertCell().textContent = w.ai_score === null || w.ai_score === void 0 ? "\u2014" : w.ai_score;
+        tr.insertCell().textContent = w.ai_model || "\u2014";
+        tr.insertCell().textContent = (w.date_created || "") + (w.created_by ? " (admin " + w.created_by + ")" : "");
+        tr.insertCell().textContent = (w.date_modified || "") + (w.modified_by ? " (admin " + w.modified_by + ")" : "");
+        tr.insertCell().textContent = w.hits;
+        const actions = tr.insertCell();
+        if (w.status === "waiting") chatFilterButton(actions, "Make live", "green", () => setStatus(w, "live"));
+        if (w.status === "removed") {
+          chatFilterButton(actions, "Restore", "green", () => setStatus(w, "live"));
+        } else {
+          chatFilterButton(actions, "Remove", "red", () => setStatus(w, "removed"));
+        }
+      });
+      const pager = chatFilterEl(listRow, "div");
+      const first = (data.page - 1) * data.pageSize + 1;
+      chatFilterEl(pager, "span", (words.length ? "Showing " + first + "\u2013" + (first + words.length - 1) : "Showing 0") + " of " + data.total + "  ");
+      const prev = chatFilterButton(pager, "Previous", "", () => {
+        ui.page = data.page - 1;
+        load(true);
+      });
+      prev.disabled = data.page <= 1;
+      const next = chatFilterButton(pager, "Next", "", () => {
+        ui.page = data.page + 1;
+        load(true);
+      });
+      next.disabled = data.page * data.pageSize >= data.total;
+    }
+    function newQuery() {
+      ui.query = { sort: sortSelect.value, search: searchInput.value.trim().slice(0, 40) };
+      CHAT_FILTER_FILTERS.forEach((f) => {
+        ui.query[f[0]] = filterSelects[f[0]].value;
+      });
+      ui.page = 1;
+      load();
+    }
+    function load(keepMessage) {
+      const loadId = ++ui.loadId;
+      if (!keepMessage) showMessage("");
+      requestAction("chatFilterGet", Object.assign({}, ui.query, { page: ui.page }), (data) => {
+        hideSpinner();
+        if (loadId !== ui.loadId) return;
+        if (data.chatFilterError) {
+          saveButton.disabled = true;
+          showMessage(data.chatFilterError);
+          return;
+        }
+        drawSettings(data);
+        drawCounts(data.counts);
+        const lastPage = Math.max(1, Math.ceil(data.total / data.pageSize));
+        if (ui.page > lastPage) {
+          ui.page = lastPage;
+          load(true);
+          return;
+        }
+        drawWords(data);
+      });
+    }
+    newQuery();
   }
   var statusEnum = {
     open: 0,

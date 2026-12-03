@@ -185,6 +185,37 @@
     height: auto;
 }
 
+// Gift Links (menu-item.js): the gift icon is a Font Awesome glyph (or the Gold bow image), sized
+// by font-size where the sprite icons use width/height. Its colour follows the button text.
+.main-menu-button .menu-icon-gift {
+	font-size: 1.2em;
+	width: 1em;
+	height: 1em;
+}
+
+// Christmas look: the lights art replaces the SVG button. The art is 792×222 with the button shape
+// (712.66 wide at 2×) drawn at (40, 40), so 15em × 792 / 712.66 = 16.67em puts the shape at the 15em
+// of the SVG it replaces, same centre. The art's face is dark green, so the label is white.
+// The art reaches about 1.2em above the button, so the extra top margin keeps the lights off the
+// Shop button above (.main-menu-button's own margin-top is 0.3em).
+.main-menu-button-lights {
+	color: var(--ss-white);
+	text-shadow: .1em .1em 0 rgb(0 0 0 / 55%);
+	margin-top: 1.2em;
+}
+
+.main-menu-lights {
+	z-index: -1;
+	width: 16.67em;
+	pointer-events: none;
+
+	img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+}
+
 .main-menu-button.back {
 	margin-top: var(--ss-space-lg);
 	background: var(--ss-red);

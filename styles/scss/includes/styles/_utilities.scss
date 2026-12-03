@@ -639,7 +639,7 @@ button:focus { outline: none; }
 }
 
 .text-shadow-none {
-	text-shadow: none;
+	text-shadow: none !important;
 }
 .title-shadow {
 	text-shadow: 2px 2px 0 var(--twitch-dk-purple), 2px -2px 0 var(--twitch-dk-purple), -2px 2px 0 var(--twitch-dk-purple), -2px -2px 0 var(--twitch-dk-purple), 2px 0px 0 var(--twitch-dk-purple), 0px 2px 0 var(--twitch-dk-purple), -2px 0px 0 var(--twitch-dk-purple), 0px -2px 0 var(--twitch-dk-purple), .2em .15em 0 var(--twitch-dk-purple);
@@ -981,6 +981,10 @@ button:focus { outline: none; }
 
 .justify-items-strech {
 	justify-items: stretch;
+}
+
+.justify-items-end {
+	justify-items: end;
 }
 
 .justify-content-center {

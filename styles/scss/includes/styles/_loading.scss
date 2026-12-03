@@ -103,12 +103,7 @@
 	position: relative;
 }
 
-.loading-progress-bar {
-	display: block;
-	height: 100%;
-	background: orange;
-	border-radius: 2em;
-}
+// The bar inside .loading-progress is a LoadBar (includes/header/inc_loader.php, which styles it).
 
 // .spinner-tips p:after {
 //     content: '';

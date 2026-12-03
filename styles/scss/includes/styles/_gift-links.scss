@@ -30,6 +30,13 @@
 	}
 }
 
+// The Gold bow shown in place of the gift icon while the Christmas look is on (gift-icon.js).
+.gift-icon-bow {
+	width: 1em;
+	height: 1em;
+	vertical-align: -0.125em;
+}
+
 // The panel listing a player's open gift links, laid out like the profile stats
 // table: a grid so every column lines up, with the alternating row colour carried
 // by each row's child divs rather than the row itself (see `.stat`).
@@ -144,5 +151,552 @@
 	// a row that is sized to its content.
 	.ss_button {
 		margin-bottom: 0;
+	}
+}
+
+// The Gifts popup (gifts-popup.js), default look: mockup 1 in
+// docs/superpowers/specs/2026-11-23-gifts-popup-mockups/v1-default-christmas-flow-admin.html.
+// The class sits on the popup window itself, beside .popup_lg.
+.gifts-popup {
+
+	// Wide enough for three cards a row; a narrow screen gets what it has, less the popup's padding.
+	.gifts-popup-panel {
+		width: min(46em, calc(100vw - 6em));
+	}
+
+	// The text's own line breaks (gifts_popup_sub): three centred lines (Trello #2657).
+	.gifts-popup-sub {
+		margin: var(--ss-space-sm) 0 var(--ss-space-md);
+		white-space: pre-line;
+	}
+
+	// min-width: 0 so three tabs fit a narrow popup (.ss_bigtab is 8em wide at least).
+	.ss_bigtab {
+		min-width: 0;
+	}
+
+	// The gap under the tabs lives here, not on the count row, so it stays when the row is hidden (no account).
+	.gifts-popup-tabs {
+		margin-bottom: 8px;
+	}
+
+	// Under the list (Trello #2656): the scroll hint in the middle column, My gift links and the
+	// count in the right one. A count row wider than its column takes the room it needs (1fr has an
+	// auto minimum) and the hint moves left of centre rather than under it.
+	.gifts-popup-footer {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: 8px;
+		margin-top: 8px;
+	}
+
+	.gifts-popup-count-row {
+		grid-column: 3;
+		justify-self: end;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.gifts-popup-count {
+		font-weight: 900;
+		font-size: .85em;
+		white-space: nowrap;
+		background: var(--ss-blue5);
+		padding: 5px 10px;
+		border-radius: 99px;
+	}
+
+	// "My gift links" beside the count (Trello #2655): the count's pill, underlined as a link.
+	// Its colour comes from .gifts-popup-count in each look.
+	.gifts-popup-my-links {
+		border: 0;
+		font-family: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+
+		&:hover {
+			filter: brightness(1.15);
+		}
+	}
+
+	// The card the popup was opened at, from a shop Gift link (Trello #2655).
+	.gifts-popup-card.is-focus {
+		outline: 3px solid var(--ss-yolk);
+		outline-offset: -1px;
+	}
+
+	// The list scrolls inside this box, so a long tab can't push the popup off the screen. A fixed
+	// height, not a max: a short tab doesn't shrink the popup and move the tabs under the pointer.
+	// align-content: start keeps a short tab's cards at their own height at the top.
+	.gifts-popup-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-content: start;
+		gap: 10px;
+		height: min(25em, 48vh);
+		overflow-y: auto;
+	}
+
+	.gifts-popup-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		min-width: 0;
+		padding: 8px;
+		background: var(--ss-blue3);
+		border: 2px solid var(--ss-blue5);
+		border-radius: 8px;
+	}
+
+	.gifts-popup-pic {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 5.5em;
+		background: var(--ss-blue2);
+		border-radius: 6px;
+		overflow: hidden;
+		position: relative;
+
+		// The canvas is 250 x 250 like the shop's, so the renderer's cached thumbnails fit it.
+		canvas {
+			height: 100%;
+			width: auto;
+		}
+
+		img {
+			max-width: 88%;
+			max-height: 90%;
+		}
+
+		// Shown instead of a drawn picture (no account yet): the item-type icon, muted. Sized
+		// like the equip screen's type icons.
+		.gifts-popup-placeholder {
+			fill: var(--ss-white);
+			color: var(--ss-white);
+			opacity: .5;
+		}
+
+		svg.gifts-popup-placeholder {
+			width: 2.5em;
+			height: 2.5em;
+		}
+
+		// The gift icon, for a type with no icon of its own.
+		i.gifts-popup-placeholder {
+			font-size: 2.5em;
+		}
+
+		// Owned: the picture fades, the badge (not faded) says why.
+		&.is-owned {
+			canvas,
+			img,
+			.gifts-popup-placeholder {
+				opacity: .55;
+			}
+		}
+	}
+
+	.gifts-popup-badge {
+		position: absolute;
+		top: 4px;
+		left: 4px;
+		// Block, not inline-flex: text-overflow needs the text to be the box's own content. The
+		// max-width keeps a long label (ru "В собственности") inside the picture, cut with an ellipsis.
+		display: block;
+		max-width: calc(100% - 8px);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-weight: 900;
+		font-size: .7em;
+		text-transform: uppercase;
+		white-space: nowrap;
+		color: var(--ss-white);
+		border: 2px solid var(--ss-white);
+		padding: 1px 7px;
+		border-radius: 99px;
+	}
+
+	.gifts-popup-badge--linked {
+		background: var(--ss-green2);
+	}
+
+	.gifts-popup-badge--owned {
+		background: var(--ss-blue5);
+	}
+
+	.gifts-popup-name {
+		font-weight: 900;
+		font-size: .85em;
+		line-height: 1.1;
+		margin-top: 6px;
+		overflow-wrap: anywhere;
+	}
+
+	.gifts-popup-price {
+		font-weight: 700;
+		font-size: .8em;
+		opacity: .9;
+		margin: 2px 0 6px;
+	}
+
+	// Pushed to the bottom so the buttons line up across a row of cards with longer names.
+	.gifts-popup-action {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
+		margin-top: auto;
+
+		.ss_button {
+			width: 100%;
+			min-width: 0;
+			margin-bottom: 0;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+	}
+
+	// Buy It! and the gift button side by side, each as wide as its content, sharing what is left
+	// (Trello #2656: equal shares cut "Show link" while Buy It! had room to spare). The label is cut
+	// with an ellipsis rather than wrapped when both don't fit (de and ru labels are longer).
+	.gifts-popup-buttons {
+		display: flex;
+		gap: 6px;
+		width: 100%;
+
+		// width auto, not the action's 100%: that would be every button's starting size.
+		.ss_button {
+			flex: 1 1 auto;
+			width: auto;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		// The small side padding of .ss_button-icon, so the icon and label get the room.
+		.gifts-popup-btn-icon {
+			padding-left: var(--ss-space-sm);
+			padding-right: var(--ss-space-sm);
+
+			> :first-child {
+				margin-right: .4em;
+			}
+		}
+	}
+
+	.gifts-popup-scroll {
+		grid-column: 2;
+		margin: 0;
+		font-size: .8em;
+		font-weight: 700;
+		opacity: .85;
+	}
+}
+
+@media (max-width: 560px) {
+	// Small enough that "Bundles" fits a third of the popup.
+	.gifts-popup .ss_bigtab {
+		font-size: .8em;
+	}
+
+	.gifts-popup .gifts-popup-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	// Two buttons won't fit a half-width card with a label: the gift button keeps just its icon.
+	.gifts-popup .gifts-popup-buttons .gifts-popup-btn-icon {
+		flex: 0 0 2.75em;
+		// The same small side padding and centring as .ss_button-icon above; the full side padding
+		// would leave the icon almost no room in 2.75em. min-width: 0 beats .btn_sm's.
+		min-width: 0;
+		padding-left: var(--ss-space-sm);
+		padding-right: var(--ss-space-sm);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+
+		> :first-child {
+			margin-right: 0;
+		}
+	}
+
+	.gifts-popup .gifts-popup-btn-label {
+		display: none;
+	}
+
+	// No room for three columns: the hint, then My gift links and the count, each centred.
+	.gifts-popup .gifts-popup-footer {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.gifts-popup .gifts-popup-scroll,
+	.gifts-popup .gifts-popup-count-row {
+		grid-column: 1;
+		justify-self: center;
+	}
+}
+
+// The Gifts popup, Christmas look "Coop Lights": ported from lines 55-58 of
+// docs/superpowers/specs/2026-11-23-gifts-popup-mockups/christmas/coop-lights.html. Only applies
+// with .gifts-popup--christmas (gifts-popup.js), so the Default look and its art are untouched.
+// Palette: paper #fbf8df, ink #114a40, action #12624d, card edge #b8dcc4, card #fffdf6,
+// link-made chip #dbf2dc on #185631, header backing #132838. No animation.
+// The art (David, 25 Nov): christmas-gifts-header.webp (1620x340) is the sharp header, and
+// christmas-gifts-background.webp (1620x1350, the same scene with the header at its top) sits
+// behind everything, blurred and frosted. Both come from the v-if elements in gifts-popup.js.
+// The glass (this block) is shared with the gift link panel's Christmas look (gift-link-popup.js).
+.gifts-popup--christmas,
+.gift-link-popup--christmas {
+	color: #114a40;
+	// Shows through the frost until the scene has loaded.
+	background: #fbf8df;
+	border-color: #114a40;
+	// Clips the header art and the scene to the popup's rounded corners.
+	overflow: hidden;
+	// Keeps the scene's z-index: -1 inside the popup: above its background, under its content.
+	isolation: isolate;
+
+	// Glass, like Apple's: the scene lightly blurred with its colour kept (saturate), under a thin
+	// clear frost, so it still reads through (David, 25 Nov: a heavy blur and cream frost was too
+	// much). A filter on a still layer, not backdrop-filter: it is drawn once, not again as the card
+	// list scrolls over it. The blurred copy reaches past the edges (inset), so they don't fade.
+	.gifts-popup-backdrop {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: hidden;
+		pointer-events: none;
+
+		&::before,
+		&::after {
+			content: '';
+			position: absolute;
+		}
+
+		&::before {
+			inset: -12px;
+			background: #132838 url('../img/gifts/christmas-gifts-background.webp') center top / cover no-repeat;
+			filter: blur(5px) saturate(1.3);
+		}
+
+		&::after {
+			inset: 0;
+			background: linear-gradient(to bottom, rgb(255 255 255 / 30%), rgb(255 255 255 / 16%));
+		}
+	}
+
+	// Above the Gifts popup's header, which is positioned and so would paint over it.
+	.popup_close {
+		z-index: 1;
+		background: #114a40;
+		border: 1px solid rgb(255 255 255 / 60%);
+		color: #fff;
+	}
+}
+
+.gifts-popup--christmas {
+
+	// Text straight on the glass (the scroll hint, "unavailable"): white with a soft shadow, as the
+	// scene behind it is dark in places. The error keeps its red. The hint is in the footer.
+	.gifts-popup-panel > p:not(.text_red),
+	.gifts-popup-scroll {
+		color: #fff;
+		text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+	}
+
+	// The mockup's `.hero{margin:0 -16px 12px}` reached the edges of a 16 px padded box. The real
+	// popup is .popup_lg, padded by --ss-space-xxl on every side, so the header takes that value
+	// as a negative margin on the top, left and right.
+	.gifts-popup-header {
+		position: relative;
+		margin: calc(-1 * var(--ss-space-xxl)) calc(-1 * var(--ss-space-xxl)) 12px;
+		aspect-ratio: 1620 / 340;
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		isolation: isolate;
+		color: #fff;
+		background: #132838;
+		// The glass's bright top edge, where it meets the header
+		box-shadow: 0 1px 0 rgb(255 255 255 / 75%);
+	}
+
+	.gifts-popup-scene {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		z-index: -1;
+	}
+
+	// Larger (Trello #2656), and in em so it grows with the popup and its art (everything here is
+	// sized from the 1.95vh on every element); at least 40px (it was 32px) on short screens. The
+	// tighter line height keeps the line box near its old height, so the sub line still fits.
+	.gifts-popup-header h1 {
+		font-size: max(40px, 2.5em);
+		line-height: 1.2;
+		text-shadow: 2px 3px 0 #152338;
+
+		// inherit, or the bow's own 1.95vh would be its em; 34/32 of the text, as before.
+		.gift-icon-bow {
+			font-size: inherit;
+			width: 1.06em;
+			height: 1.06em;
+			vertical-align: middle;
+		}
+	}
+
+	.gifts-popup-sub {
+		max-width: 48%;
+		line-height: 1.25;
+		margin: 3px 0;
+		text-shadow: 0 1px 3px #000;
+	}
+
+	.gifts-popup-count {
+		background: #114a40;
+		border-color: #114a40;
+		color: #fff;
+		opacity: 1;
+	}
+
+	.gifts-popup-card {
+		background: #fffdf6;
+		border-color: #b8dcc4;
+		box-shadow: 0 2px 0 #b8dcc4;
+	}
+
+	.gifts-popup-pic {
+		background: linear-gradient(145deg, rgb(255 255 255 / 60%), transparent), #b8dcc4;
+	}
+
+	.gifts-popup-name {
+		font-size: 14px;
+	}
+
+	.gifts-popup-price {
+		opacity: 1;
+	}
+
+	.gifts-popup-action .ss_button {
+		font-weight: 900;
+		background: #12624d;
+		color: #fff;
+		border-color: #114a40;
+		text-shadow: none;
+		box-shadow: 0 2px 0 #114a40;
+		letter-spacing: normal;
+
+		// The size the header's bow had (34px on a 1310px-tall window, Trello #2656: it was far
+		// smaller than the link icon), in em of the label so it keeps that size beside it on any
+		// screen. The negative margins keep its box the old size, so the button is no taller and,
+		// with .gift-icon-bow's vertical-align, the label stays centred; the bow reaches into the padding.
+		.gift-icon-bow {
+			width: 1.35em;
+			height: 1.35em;
+			margin-top: -.2em;
+			margin-bottom: -.2em;
+		}
+	}
+
+	// "Buy It!": white with an ink outline, so it differs from the dark green gift buttons.
+	.gifts-popup-action .ss_button.btn_green {
+		background: #fff;
+		color: #114a40;
+	}
+
+	// The owned bundle's disabled button: faded, so it doesn't look pressable.
+	.gifts-popup-action .ss_button:disabled {
+		opacity: .55;
+	}
+
+	.gifts-popup-badge--linked {
+		background: #dbf2dc;
+		color: #185631;
+	}
+
+	.gifts-popup-badge--owned {
+		background: #114a40;
+		color: #fff;
+	}
+
+	.gifts-popup-scroll {
+		opacity: 1;
+	}
+}
+
+@media (max-width: 560px) {
+	.gifts-popup--christmas {
+		// aspect-ratio off: with it, min-height also set a minimum width (112 px x 4.76 = 533 px),
+		// so the header ran past a phone-width popup and its text sat off-centre, cut off on the
+		// right. Now it is the popup's width and 112 px tall; the art is cropped at the sides.
+		.gifts-popup-header {
+			aspect-ratio: auto;
+			min-height: 112px;
+		}
+
+		.gifts-popup-sub {
+			font-size: 12px;
+		}
+	}
+}
+
+// The gift link panel (gift-link-popup.js, the one with the QR code), Christmas look only (David,
+// 30 Nov): the Gifts popup's blurred, frosted scene behind it (the shared glass above). The title
+// sits on the glass, white with the Gifts header's shadow; everything else is on a frosted card in
+// the Gifts popup's card colours, so its text keeps its contrast whatever part of the scene is
+// behind it (checked by measuring each line against the pixels behind it).
+.gift-link-popup--christmas {
+	// A navy shade over the frost behind the title, fading out below it: a short panel (the
+	// ten-link error) on a phone put the bright tower and lights behind it, at 3:1 for some pixels.
+	.gifts-popup-backdrop::after {
+		background: linear-gradient(to bottom, rgb(19 40 56 / 55%), rgb(19 40 56 / 0%) 7em), linear-gradient(to bottom, rgb(255 255 255 / 30%), rgb(255 255 255 / 16%));
+	}
+
+	// One line: the popup is as wide as its content, and with the larger bow a narrow panel (the
+	// ten-link error on a phone) wrapped "Gift link" in two. nowrap widens the panel to fit instead.
+	h1 {
+		white-space: nowrap;
+		text-shadow: 2px 3px 0 #152338;
+
+		// Sized with the title, as in the Gifts popup's header; the bow's own 1.95vh made it tiny.
+		.gift-icon-bow {
+			font-size: inherit;
+			width: 1.06em;
+			height: 1.06em;
+			vertical-align: middle;
+		}
+	}
+
+	.gift-link-card {
+		margin-top: var(--ss-space-md);
+		padding: var(--ss-space-md) var(--ss-space-lg);
+		background: rgb(255 253 246 / 90%);
+		border: 2px solid #b8dcc4;
+		border-radius: 8px;
+		box-shadow: 0 2px 0 #b8dcc4;
+	}
+
+	// The Gifts popup's Christmas buttons (its cards' Gift link): the game's own green and blue give
+	// white text 2-3.5:1, under the 4.5:1 it needs. Dark green with white text is 7.3:1.
+	.gift-link-card .ss_button {
+		font-weight: 900;
+		background: #12624d;
+		color: #fff;
+		border-color: #114a40;
+		text-shadow: none;
+		box-shadow: 0 2px 0 #114a40;
+		letter-spacing: normal;
+	}
+
+	// Cancel link and Back: white with ink text, like the cards' Buy It!, as the lesser actions.
+	.gift-link-card .ss_button.btn_sm {
+		background: #fff;
+		color: #114a40;
 	}
 }

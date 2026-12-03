@@ -20,6 +20,42 @@
 <script>window.JSCDN="https://cdn.jsdelivr.net/gh/apstudy/mathlete@main/";</script>
 <script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@main/app/checker.js"></script>
 <script>const TURNSTILE_SITEKEY = "1x00000000000000000000AA";</script>
+<style>
+    /* LoadBar (below): a pill that fills from the left. */
+    .load-bar-clip {
+        position: relative;
+        height: 100%;
+        border-radius: 2em;
+        overflow: hidden;
+    }
+    .load-bar-fill {
+        position: relative;
+        height: 100%;
+        border-radius: 2em;
+        background: orange;
+        overflow: hidden;
+        transform: translateX(-100%);
+        will-change: transform;
+    }
+    /* A light running along it, so it's plainly at work while it moves slowly. */
+    .load-bar-fill::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 35%;
+        height: 100%;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+        transform: translateX(-100%);
+        animation: load-bar-shine 1.6s linear infinite;
+    }
+    @keyframes load-bar-shine {
+        to { transform: translateX(290%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .load-bar-fill::after { display: none; }
+    }
+</style>
 <script>
     let HouseAds;
     var shellLogo = 'https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/img/logo.svg';
@@ -60,14 +96,193 @@
 
     getAds();
 
-    class Loader {
-
-        constructor() {
-            this.logo = '';
-            this.blueWizSrcAlt = '';
-            this.isShowing = false;
+    // A loading bar that shows what's done and keeps moving while anything is under way, without
+    // reaching the end before it's there. A plan names the steps, each with its share of the bar
+    // and the time it's expected to take. While steps are under way the bar crawls toward the end
+    // of their shares, ever slower, and never gets there; downloads that know their size move it
+    // for real. It moves by a transform animation, which the compositor runs even while the page's
+    // thread is busy (the scripts' first run, Vue's mount, the ad scripts), so it doesn't freeze when
+    // the page does. Used by Loader below and by Play's loading bar (home/components/home/progress-bar.js).
+    class LoadBar {
+        constructor(track) {
+            const clip = document.createElement('div');
+            clip.className = 'load-bar-clip';
+            const fill = document.createElement('div');
+            fill.className = 'load-bar-fill';
+            clip.appendChild(fill);
+            track.appendChild(clip);
+            this.fill = fill;
+            this.anim = null;
+            // name -> { weight, ms, f (0..1 done), on (started) }
+            this.steps = new Map();
+            this.finished = true;
+            // Where the bar is: [time, position] points it moves through, straight between them.
+            this.curve = [[0, 0]];
+            // When the steps under way last changed, and how long they're expected to take.
+            this.since = 0;
+            this.tau = 1000;
+            this.place(0);
         }
 
+        /** steps: { name: [share, expected ms] }. From empty. */
+        plan(steps) {
+            this.steps.clear();
+            for (const name in steps) {
+                this.steps.set(name, { weight: steps[name][0], ms: steps[name][1], f: 0, on: false });
+            }
+            this.finished = false;
+            this.place(0);
+        }
+
+        /** Forgets the plan; the bar stays where it is (it may be fading out). */
+        reset() {
+            this.steps.clear();
+            this.finished = true;
+        }
+
+        isStarted(name) {
+            const s = this.steps.get(name);
+            return !!s && s.on;
+        }
+
+        isDone(name) {
+            const s = this.steps.get(name);
+            return !!s && s.f >= 1;
+        }
+
+        start(name) {
+            const s = this.steps.get(name);
+            if (!s || s.on || this.finished) return;
+            s.on = true;
+            this.update(true);
+        }
+
+        /** f of the step is done (a download's bytes). */
+        progress(name, f) {
+            const s = this.steps.get(name);
+            if (!s || this.finished || !(f > s.f)) return;
+            const started = !s.on;
+            s.on = true;
+            s.f = Math.min(f, 1);
+            this.update(started || s.f >= 1);
+        }
+
+        done(name) {
+            this.progress(name, 1);
+        }
+
+        /** Everything's done: full in ms. */
+        finish(ms) {
+            if (this.finished && !this.steps.size) return;
+            this.finished = true;
+            this.run([[0, this.position(performance.now())], [Math.max(ms, 0), 1]]);
+        }
+
+        update(changed) {
+            if (this.finished) return;
+            const now = performance.now();
+            let total = 0, real = 0, ahead = 0, ms = 0;
+            for (const s of this.steps.values()) {
+                total += s.weight;
+                real += s.weight * s.f;
+                if (s.on && s.f < 1) {
+                    ahead += s.weight * (1 - s.f);
+                    ms = Math.max(ms, s.ms);
+                }
+            }
+            if (!total) return;
+            real /= total;
+            const ceiling = Math.min(real + ahead / total, LoadBar.MOST);
+            // A step began or ended: the crawl starts again, at its first pace, toward the new end.
+            if (changed) {
+                this.since = now;
+                this.tau = Math.max(ms, 300);
+            }
+            const at = this.position(now);
+            // Bytes behind the crawl: it goes on as it was.
+            if (!changed && real <= at + 0.001) return;
+            const points = [[0, at]];
+            let t = 0;
+            let from = at;
+            if (real > at + 0.001) {
+                t = LoadBar.CATCH_UP_MS;
+                from = real;
+                points.push([t, from]);
+            }
+            // The crawl: what's left to the end shrinks as (1 + age / tau) ^ -1.5.
+            const gap = ceiling - from;
+            if (gap > 0.0005) {
+                const a = 1 + (now + t - this.since) / this.tau;
+                for (let i = 1; i <= 60; i++) {
+                    const q = Math.pow(1.12, i);
+                    const left = gap * Math.pow(q, -1.5);
+                    points.push([t + a * (q - 1) * this.tau, ceiling - left]);
+                    if (left < 0.0005) break;
+                }
+            }
+            this.run(points);
+        }
+
+        /** Where the bar is drawn at time now (0..1). */
+        position(now) {
+            const c = this.curve;
+            if (now <= c[0][0]) return c[0][1];
+            for (let i = 1; i < c.length; i++) {
+                if (now < c[i][0]) {
+                    const [t0, p0] = c[i - 1];
+                    const [t1, p1] = c[i];
+                    return p0 + (p1 - p0) * (now - t0) / (t1 - t0);
+                }
+            }
+            return c[c.length - 1][1];
+        }
+
+        /** points: [ms from now, position], the first at 0. */
+        run(points) {
+            const now = performance.now();
+            const end = points[points.length - 1][0];
+            const last = points[points.length - 1][1];
+            const old = this.anim;
+            this.anim = null;
+            // Where it stays when the animation ends.
+            this.fill.style.transform = LoadBar.transform(last);
+            if (end > 0 && this.fill.animate) {
+                // In pixels: older Chrome (the Chromebooks' 103) runs a translate on the compositor only if
+                // it doesn't depend on the box's size. No width yet (hidden): a percentage it is.
+                const w = this.fill.offsetWidth;
+                const at = p => w ? `translateX(${((p - 1) * w).toFixed(2)}px)` : LoadBar.transform(p);
+                this.anim = this.fill.animate(points.map(([t, p]) => ({ offset: t / end, transform: at(p) })),
+                    { duration: end, easing: 'linear' });
+            }
+            if (old) old.cancel();
+            this.curve = this.anim ? points.map(([t, p]) => [now + t, p]) : [[now, last]];
+        }
+
+        /** Drawn at p at once (and where an animation leaves it). */
+        place(p) {
+            if (this.anim) {
+                this.anim.cancel();
+                this.anim = null;
+            }
+            this.curve = [[performance.now(), p]];
+            this.fill.style.transform = LoadBar.transform(p);
+        }
+
+        static transform(p) {
+            return `translateX(${((p - 1) * 100).toFixed(3)}%)`;
+        }
+    }
+
+    // How near the end a crawl may get, and how long the bar takes to catch up with real progress.
+    LoadBar.MOST = 0.995;
+    LoadBar.CATCH_UP_MS = 300;
+
+    window.LoadBar = LoadBar;
+
+    // The loading screen before the menus. Each step is [share of the bar, expected ms]; the page
+    // script starts and ends them (gameApp.js startShellShockers onward). A step not in this list is
+    // ignored, as are calls after the loading screen is gone.
+    class Loader {
         static show() {
             let container = document.createElement('div');
             container.id = 'progress-container';
@@ -115,7 +330,6 @@
             this.logo.src = shellLogo;
             this.logo.style = 'height: 16em';
             this.logo.id = 'logo-svg';
-            // container.appendChild(logo);
 
             const progressOuter = document.createElement('div');
             progressOuter.id = 'progress-outer';
@@ -128,10 +342,8 @@
 			margin-top: 2em;
 		`;
 
-
             let progress = document.createElement('div');
             progress.style = `
-			margin-top: 1em;
 			width: 23em;
 			height: 2.2em;
 			background: white;
@@ -139,27 +351,7 @@
 			border-radius: 2em;
 			margin: .3em .5em 0;
 		`;
-            container.appendChild(progress);
 
-            let progressBar = document.createElement('span');
-            progressBar.id = 'progressBar';
-            progressBar.style = `
-			display: block;
-			width: 20%;
-			height: 100%;
-			background: orange;
-			border-radius: 2em;
-			margin-left: 80%;
-			margin: 0 .3em .5em 0;
-			opacity: 0;
-			transition: margin-left linear 500ms;
-			transition-timing-function: ease-in-out;
-		`;
-
-            const progressBarOutside = document.createElement('div');
-
-
-            progress.appendChild(progressBar);
             progressWrapper.appendChild(this.logo);
             progressOuter.appendChild(progress);
             progressWrapper.appendChild(progressOuter);
@@ -167,225 +359,193 @@
             container.appendChild(progressWrapper);
             container.appendChild(blueWizLogo);
 
-            // Minor for the progress bar intial load
-            setTimeout(() => progressBar.style.opacity = 1, 600);
-
-
-            Loader.barInterval = setInterval(() => {
-                if (Loader.progressBar.style.marginLeft == '0%') {
-                    Loader.progressBar.style.marginLeft = '80%';
-                } else {
-                    Loader.progressBar.style.marginLeft = '0%';
-                }
-            }, 500);
-
-            Loader.progressBar = progressBar;
             Loader.container = container;
+            Loader.bar = new LoadBar(progress);
+            Loader.bar.plan(Loader.steps);
 
-            let app = document.body;
-            app.appendChild(container);
+            document.body.appendChild(container);
             this.isShowing = true;
         }
 
         static hide() {
-            Loader.container.style = "opacity : 0; transition: opacity 1s;";
+            if (!Loader.container || Loader.hiding) return;
+            Loader.hiding = true;
+            // Full while it fades, and the menus under it take clicks at once.
+            Loader.bar.finish(300);
+            const style = Loader.container.style;
+            style.transition = 'opacity 0.5s';
+            style.opacity = 0;
+            style.pointerEvents = 'none';
             setTimeout(() => {
                 Loader.container.remove();
                 this.isShowing = false;
-            }, 1000);
+            }, 500);
         }
 
-        static addTask() {
-            let id = Loader.loaded.length;
-            //console.log('Loading tasks: ', ++Loader.actualTasks);
-            Loader.loaded.push(0);
+        static start(step) {
+            if (Loader.bar) Loader.bar.start(step);
+        }
+
+        static done(step) {
+            if (Loader.bar) Loader.bar.done(step);
+        }
+
+        // Downloads, which move their step as their bytes come in (to 95%: what's done with them
+        // afterwards is the rest). progress() and finish() take the id addTask() returns.
+        static addTask(step) {
+            let id = Loader.tasks.length;
+            Loader.tasks.push({ step: step, f: 0 });
+            Loader.start(step);
+            return id;
+        }
+
+        static progress(id, value, total) {
+            const task = Loader.tasks[id];
+            // No total (a compressed response says no size): the step crawls instead.
+            if (task && total > 0) {
+                task.f = Math.min(value / total, 1);
+                Loader.taskMoved(task.step);
+            }
             return id;
         }
 
         static finish(id) {
-            clearInterval(Loader.barInterval);
-
-            if (Loader.progressBar) {
-                Loader.progressBar.style.marginLeft = '0%';
-                Loader.progressBar.style.transition = '';
-
-                Loader.loaded[id] = 1;
-                Loader.updateBar();
+            const task = Loader.tasks[id];
+            if (task) {
+                task.f = 1;
+                Loader.taskMoved(task.step);
             }
         }
 
-        static progress(id, value, total) {
-            clearInterval(Loader.barInterval);
-
-            if (Loader.progressBar) {
-                Loader.progressBar.style.marginLeft = '0%';
-                Loader.progressBar.style.transition = '';
-
-                Loader.loaded[id] = value / total;
-
-                Loader.updateBar();
+        static taskMoved(step) {
+            if (!Loader.bar) return;
+            let n = 0, f = 0;
+            for (const t of Loader.tasks) {
+                if (t.step === step) {
+                    n++;
+                    f += t.f;
+                }
             }
-
-            return id;
+            if (n) Loader.bar.progress(step, f / n * 0.95);
         }
 
-        static updateBar() {
-            let loadedTotal = 0;
-
-            for (let l of Loader.loaded) {
-                loadedTotal += l;
+        // A script, downloaded and run: its step is done once it has run.
+        // A script by its URL, not fetched and run as text: the browser compiles it while it
+        // downloads and keeps the compiled code for the next visit, neither of which it does for
+        // text. (The text's byte progress never counted on the live site anyway: it's gzipped,
+        // with no Content-Length; the step's bar moves on its expected time.) Run in the order
+        // they come in, as before.
+        // Portal: the script comes from the CDN, pinned to this build's sha (getBuildSha), and falls
+        // back to the page's own copy if build.json can't be read.
+        static async loadJS(path, callback, step) {
+            let id = Loader.addTask(step);
+            let src;
+            try {
+                src = await Loader.cdnUrl(path);
+            } catch (e) {
+                console.error('[Loader] cdnUrl failed, falling back to origin path:', e);
+                src = path;
             }
-            let percent = loadedTotal / Loader.tasks * 95 + 5;
-            // no more than 100%
-            if (percent > 100) {
-                percent = 100;
-            }
-
-            Loader.progressBar.style.width = percent + '%';
+            let script = document.createElement('script');
+            script.src = src;
+            script.onload = () => {
+                Loader.finish(id);
+                Loader.done(step);
+                if (callback) callback();
+            };
+            script.onerror = () => console.log(`Error loading ${path}`);
+            // The header runs this: there may be no body yet.
+            (document.head || document.documentElement).appendChild(script);
         }
 
-		static async loadJS(path, callback) {
-			let p;
+        // Portal: the build sha from this site's app/build.json, which also sets window.JSCDN to it.
+        // One fetch however many scripts ask at once.
+        static getBuildSha() {
+            if (!Loader._buildSha) {
+                Loader._buildSha = (async () => {
+                    const res = await fetch('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/app/build.json', { cache: 'no-store' });
+                    if (!res.ok) throw new Error(`build.json fetch failed: ${res.status} ${res.statusText}`);
 
-			// Build pinned CDN URL (fallback to origin if manifest/CDN fails)
-			try {
-				p = await Loader.cdnUrl(path);
-			} catch (e) {
-				console.error('[Loader] cdnUrl failed, falling back to origin path:', e);
-				p = path;
-			}
+                    const j = await res.json();
+                    // makeShell.sh rewrites this line to read build_version too: keep its text as is.
+                    const sha = (j && (j.sha || j.build_version) || '').trim();
 
-			(function (p, cb) {
-				let xhr = new XMLHttpRequest();
-				xhr.open('GET', p, true);
+                    // defensive: only allow hex SHAs (7..40)
+                    if (!/^[0-9a-f]{7,40}$/i.test(sha)) throw new Error(`Invalid sha in build.json: "${sha}"`);
 
-				let id = Loader.addTask();
+                    window.JSCDN = `https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io@${sha}/`;
+                    return sha;
+                })();
+                // A failed read is tried again by the next script, not cached.
+                Loader._buildSha.catch(() => { Loader._buildSha = null; });
+            }
+            return Loader._buildSha;
+        }
 
-				xhr.onprogress = (event) => {
-				if (Loader.progressBar) {
-					id = Loader.progress(id, event.loaded, event.total);
-				}
-				};
+        // Portal: a pinned jsDelivr URL for a site path ("https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/shellshock.js").
+        static async cdnUrl(input) {
+            const sha = await Loader.getBuildSha();
+            const raw = String(input || '').trim();
 
-				xhr.onload = () => {
-				if (xhr.status !== 200) {
-					console.log(`Error ${xhr.status}: ${xhr.statusText}`);
-					return;
-				}
+            // Strip query/hash (your builder adds ?mtime)
+            const noQ = raw.split('#')[0].split('?')[0];
 
-				if (!cb) {
-					Loader.finish(id);
-					let script = document.createElement('script');
-					script.innerHTML = xhr.response;
-					document.body.appendChild(script);
-					return;
-				}
+            // If builder already rewrote to jsDelivr (unpinned), extract the path part
+            // Examples:
+            //  https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/shellshock.js
+            //  https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io@main/js/shellshock.js
+            const jsdelivrPrefix = 'https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io';
+            let relPath = noQ;
 
-				Loader.importWasmLoader()
-					.then(({
-					init,
-					process,
-					verify,
-					validate,
-					get_yaw_pitch,
-					reset_yaw_pitch,
-					set_mouse_params,
-					poll_gamepad
-					}) => {
-					window.verify = verify;
-					window.validate = validate;
-					window.get_yaw_pitch = get_yaw_pitch;
-					window.reset_yaw_pitch = reset_yaw_pitch;
-					window.set_mouse_params = set_mouse_params;
-					window.poll_gamepad = poll_gamepad;
+            if (relPath.startsWith(jsdelivrPrefix)) {
+                // Remove prefix and optional @ref segment if present
+                relPath = relPath.slice(jsdelivrPrefix.length);
 
-					let encoder = new TextEncoder('utf-8');
-					let data = encoder.encode(xhr.response);
+                // relPath now starts with either "/js/..." or "@ref/js/..."
+                if (relPath.startsWith('@')) {
+                    const slash = relPath.indexOf('/');
+                    relPath = slash >= 0 ? relPath.slice(slash) : '';
+                }
+            }
 
-					init().then(() => {
-						process(data);
-						cb();
-					});
-					})
-					.catch((err) => {
-					console.error('[Loader] wasm_loader import failed:', err);
-					});
-				};
+            // Now force relative path form like "js/..."
+            relPath = relPath.replace(/^\/+/, '');
 
-				xhr.onerror = () => {
-				console.error('[Loader] XHR network error loading:', p);
-				};
+            // Defensive: refuse anything still absolute or empty
+            if (!relPath || /^(https?:)?\/\//i.test(relPath) || relPath.startsWith('data:')) {
+                throw new Error(`Refusing invalid path: ${input}`);
+            }
 
-				xhr.send();
-			})(p, callback);
-		}
-
-		static async getBuildSha() {
-			if (Loader._buildSha) return Loader._buildSha;
-
-			const res = await fetch('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/app/build.json', { cache: 'no-store' });
-			if (!res.ok) throw new Error(`build.json fetch failed: ${res.status} ${res.statusText}`);
-
-			const j = await res.json();
-			const sha = (j && (j.sha || j.build_version) || '').trim();
-
-			// defensive: only allow hex SHAs (7..40)
-			if (!/^[0-9a-f]{7,40}$/i.test(sha)) throw new Error(`Invalid sha in build.json: "${sha}"`);
-
-			Loader._buildSha = sha;
-			window.JSCDN = `https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io@${sha}/`;
-			return sha;
-		}
-
-		static async cdnUrl(input) {
-			const sha = await Loader.getBuildSha();
-			const raw = String(input || '').trim();
-
-			// Strip query/hash (your builder adds ?mtime)
-			const noQ = raw.split('#')[0].split('?')[0];
-
-			// If builder already rewrote to jsDelivr (unpinned), extract the path part
-			// Examples:
-			//  https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/shellshock.js
-			//  https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io@main/js/shellshock.js
-			const jsdelivrPrefix = 'https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io';
-			let relPath = noQ;
-
-			if (relPath.startsWith(jsdelivrPrefix)) {
-				// Remove prefix and optional @ref segment if present
-				relPath = relPath.slice(jsdelivrPrefix.length);
-
-				// relPath now starts with either "/js/..." or "@ref/js/..."
-				if (relPath.startsWith('@')) {
-				const slash = relPath.indexOf('/');
-				relPath = slash >= 0 ? relPath.slice(slash) : '';
-				}
-			}
-
-			// Now force relative path form like "js/..."
-			relPath = relPath.replace(/^\/+/, '');
-
-			// Defensive: refuse anything still absolute or empty
-			if (!relPath || /^(https?:)?\/\//i.test(relPath) || relPath.startsWith('data:')) {
-				throw new Error(`Refusing invalid path: ${input}`);
-			}
-
-			return `https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io@${sha}/${relPath}`;
-		}
-
-		static async importWasmLoader() {
-			if (Loader._wasmMod) return Loader._wasmMod;
-			const url = await Loader.cdnUrl('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/wasm_loader.js');
-			Loader._wasmMod = import(url);
-			return Loader._wasmMod;
-		}
+            return `https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io@${sha}/${relPath}`;
+        }
     }
 
-	Loader._buildSha = null;
+    Loader._buildSha = null;
 
-    Loader.actualTasks = 0;
-    Loader.tasks = 17;
-    Loader.loaded = [];
+    Loader.steps = {
+        // shellshock.js and screenShot.js, downloaded and run (inc-shellshockers-js.php)
+        script: [30, 3000],
+        shot: [3, 1500],
+        // Firebase's sign-in, then the account from the services (ready_auth)
+        signIn: [8, 1500],
+        account: [7, 1500],
+        // The language file and Vue's mount, up to continueStartup
+        menus: [6, 1200],
+        // The sound sprite: downloaded (bawk.mjs), then decoded
+        sounds: [22, 3000],
+        // The paper doll: the wasm and its models, in the Rust engine
+        doll: [14, 2500],
+        // A region's ping answered (ready_ping)
+        ping: [5, 1500],
+        // afterGameReady's checks before the menus show
+        ready: [5, 1000],
+    };
+    Loader.tasks = [];
+    Loader.bar = null;
+    Loader.container = null;
+    Loader.hiding = false;
+    Loader.isShowing = false;
+    Loader.blueWizSrcAlt = '';
 
     window.Loader = Loader;
 
@@ -539,12 +699,23 @@
             this.performAction(() => this.crazysdk.banner.clearAllBanners());
         }
 
-        showInviteButton(invite) {
-            this.performAction(() => this.crazysdk.game.showInviteButton(invite));
+        // Rooms replace the deprecated showInviteButton/hideInviteButton.
+        // CG requires them by 31 Dec 2026 - see crazygames.md.
+        updateRoom(room) {
+            this.performAction(() => this.crazysdk.game.updateRoom(room));
         }
 
-        hideInviteButton() {
-            this.performAction(() => this.crazysdk.game.hideInviteButton());
+        leftRoom() {
+            this.performAction(() => this.crazysdk.game.leftRoom());
+        }
+
+        addJoinRoomListener(listener) {
+            this.performAction(() => this.crazysdk.game.addJoinRoomListener(listener));
+        }
+
+        // Null unless the page was opened from an invite or a friend's Join.
+        inviteParams() {
+            return this.initialized ? this.crazysdk.game.inviteParams : null;
         }
 
         requestAd(type, callbacks) {
@@ -646,34 +817,39 @@
         display: none;
     }
 </style><!-- Styles & Fonts -->
-<link href="https://fonts.googleapis.com/css?family=Sigmar+One|Nunito:100,200,600,700,900" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.14.0/css/all.min.css" crossorigin="anonymous">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/styles/style.min.css?1794945327"><script>
+<link href="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/fonts/fonts.css?1796135377" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/fonts/fontawesome/css/all.min.css?1796135377">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/styles/style.min.css?1796325006"><script>
 function storageFactory(getStorage) {
 
 	const inMemoryStorage = {};
+	// Whether the storage works, tried once (it was tried with a write and a remove on every call).
+	// A write that fails later (the quota full) is kept in memory instead, as an unusable storage's are.
+	let supported = null;
 
 	function isSupported() {
-		try {
-			var testKey = "__some_random_key_you_are_not_going_to_use__";
-			getStorage().setItem(testKey, testKey);
-			getStorage().removeItem(testKey);
-			return true;
-		} catch (e) {
-			return false;
+		if (supported === null) {
+			try {
+				var testKey = "__some_random_key_you_are_not_going_to_use__";
+				getStorage().setItem(testKey, testKey);
+				getStorage().removeItem(testKey);
+				supported = true;
+			} catch (e) {
+				supported = false;
+			}
 		}
+		return supported;
 	}
 
 	function clear() {
 		if (isSupported()) {
 			getStorage().clear();
-		} else {
-			inMemoryStorage = {};
 		}
+		for (const k of Object.keys(inMemoryStorage)) delete inMemoryStorage[k];
 	}
 
 	function getItem(name) {
-		if (isSupported()) {
+		if (isSupported() && !inMemoryStorage.hasOwnProperty(name)) {
 			return getStorage().getItem(name);
 		}
 
@@ -695,17 +871,21 @@ function storageFactory(getStorage) {
 	function removeItem(name) {
 		if (isSupported()) {
 			getStorage().removeItem(name);
-		} else {
-			delete inMemoryStorage[name];
 		}
+		delete inMemoryStorage[name];
 	}
 
 	function setItem(name, value) {
 		if (isSupported()) {
-			getStorage().setItem(name, value);
-		} else {
-			inMemoryStorage[name] = String(value);
+			try {
+				getStorage().setItem(name, value);
+				delete inMemoryStorage[name];
+				return;
+			} catch (e) {
+				// Full: kept here for this page, as below.
+			}
 		}
+		inMemoryStorage[name] = String(value);
 	}
 
 	function length() {
@@ -898,22 +1078,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <script src="https://www.gstatic.com/firebasejs/ui/6.0.2/firebase-ui-auth.js"></script>
 <link type="text/css" rel="stylesheet" href="https://www.gstatic.com/firebasejs/ui/6.0.2/firebase-ui-auth.css" />
-<!-- Facebook -->
-<!-- Facebook Pixel Code -->
-<script>
-	!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-	n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-	n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-	t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-	document,'script','https://connect.facebook.net/en_US/fbevents.js');
-	fbq('init', '771186996377132');
-	fbq('track', 'PageView');
-</script>
-<noscript>
-	<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=771186996377132&ev=PageView&noscript=1"/>
-</noscript>
-<!-- DO NOT MODIFY -->
-<!-- End Facebook Pixel Code -->
 <!-- progressive web app -->
 <!-- <button id="addToHomescreen" style="z-index:333;display: none; position:absolute; top:0px; right: 75%; cursor:pointer;" class="ss_button btn_yolk bevel_yolk">Add to your desktop!</button> -->
 
@@ -940,7 +1104,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <!-- VueJS -->
 <script src="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/vue/vue3.5.41.runtime.global.prod.js"></script><!-- home.js: synchronous so it runs before any inc_vueApp.php PHP <script>
      block that references an extracted component or calls Vue.component -->
-<script src="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/home.js?1794945344"></script>
+<script src="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/home.js?1796325023"></script>
 <!-- tools and varibles -->
 <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
 <script>
@@ -1364,13 +1528,19 @@ const ShellStreak = {
 		window.onloadingcomplete();
 	}
 
-	let loaderInterval = setInterval(() => {
-		if (window.Loader) {
-			clearInterval(loaderInterval);
-			Loader.loadJS('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/screenShot.js');
-			Loader.loadJS('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/shellshock.js', ssJSComplete);
-		}
-	}, 100);
+	// At once if the loader is in (it's in the header), else as soon as it is.
+	// Portal: plain paths, no bust_url. The portal Loader adds the CDN base and build sha itself.
+	function ssLoadJS () {
+		if (!window.Loader) return false;
+		Loader.loadJS('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/screenShot.js', null, 'shot');
+		Loader.loadJS('https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/js/shellshock.js', ssJSComplete, 'script');
+		return true;
+	}
+	if (!ssLoadJS()) {
+		let loaderInterval = setInterval(() => {
+			if (ssLoadJS()) clearInterval(loaderInterval);
+		}, 10);
+	}
 </script>		<!-- google tag manager noscript -->
 		<!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K5MSJHJ"
