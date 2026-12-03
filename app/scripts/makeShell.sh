@@ -63,4 +63,12 @@ sed -i '' \
 
 echo "Rewriting paths in $FILE"
 node cdnSearchReplace.js "$CDN"
+# The page's own scripts and stylesheets load from this build, not from the unpinned address. jsDelivr keeps
+# an unpinned file for up to 12 hours and a browser for 7 days, so on 3 Dec 2026 the new game ran with an old
+# home.js and Play failed. update-build.py then moves the pin on to the BUILD commit.
+echo "Pinning scripts and stylesheets in $FILE"
+sed -E -i '' \
+  -e "s#(src|href)=\"https://cdn\.jsdelivr\.net/gh/shellbros/shellbros\.github\.io/(js|styles|fonts)/#\1=\"${CDN}\2/#g" \
+  "$FILE"
+
 echo "Build complete. Output available in '../..'."

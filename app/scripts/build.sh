@@ -277,7 +277,22 @@ echo -e "${BLUE}╚════════════════════�
 echo ""
 
 cd "$REPO_ROOT"
+# wasm-pack leaves a .gitignore holding "*" beside the Rust engine. It kept the engine out of every commit,
+# so the live sites had none and Play hung (3 Dec 2026).
+rm -f rust/pkg/.gitignore
 git add -A
+for f in rust/pkg/render.js rust/pkg/render_bg.wasm js/home.js js/shellshock.js styles/style.min.css; do
+    if ! git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+        echo -e "${RED}Error: $f is not in the commit -- the live sites would not have it${NC}"
+        exit 1
+    fi
+done
+UNPINNED="$(grep -oE '(src|href)="https://cdn\.jsdelivr\.net/gh/[^"@]+/(js|styles|fonts)/[^"]*"' index.html || true)"
+if [ -n "$UNPINNED" ]; then
+    echo -e "${RED}Error: index.html loads unpinned files, which the CDN can serve from an old build:${NC}"
+    printf '%s\n' "$UNPINNED"
+    exit 1
+fi
 if git diff --cached --quiet; then
     echo -e "${YELLOW}No changes to commit, skipping BUILD commit${NC}"
 else

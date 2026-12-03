@@ -34,6 +34,8 @@ PURGE_URLS = [
     "https://purge.jsdelivr.net/gh/apstudy/mathlete@main/app/checker.js",
     # The handed-out embed copy itself.
     "https://purge.jsdelivr.net/gh/apstudy/mathlete@main/standalone-mathlete.html",
+    "https://purge.jsdelivr.net/gh/apstudy/mathlete@main/js/home.js",
+    "https://purge.jsdelivr.net/gh/apstudy/mathlete@main/styles/style.min.css",
     # Version-less variants. Nothing in this repo reads them, but they are cheap
     # and anything external pointing at the unpinned path gets refreshed too.
     "https://purge.jsdelivr.net/gh/apstudy/mathlete/app/build.json",

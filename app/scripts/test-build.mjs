@@ -22,6 +22,7 @@
 // Exit code 0 only when: the menus load, Play reaches a match (the ammo counter shows), no file
 // from our sites or CDN paths is missing or fails, and no game file loads from an old pinned build.
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -94,13 +95,19 @@ function buildSha (dir) {
 	return sha;
 }
 
-// A file inside dir for a URL path, or null if the path is not a file there (or leaves dir).
+// Only committed files are served: the real hosts have nothing else. On 3 Dec 2026 the engine files were
+// on disk but ignored by git, so this test passed and Play hung on every live site.
+const committed = Object.fromEntries([SHELLBROS, MATHLETE].map(dir => [dir,
+	new Set(execFileSync('git', ['-C', dir, 'ls-tree', '-r', '-z', '--name-only', 'HEAD'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0'))]));
+
+// A committed file inside dir for a URL path, or null if the path is not one (or leaves dir).
 function localFile (dir, urlPath) {
 	let rel;
 	try { rel = decodeURIComponent(urlPath); } catch { return null; }
 	if (rel === '' || rel.endsWith('/')) rel += 'index.html';
 	const file = path.resolve(dir, '.' + path.posix.normalize('/' + rel));
 	if (file !== dir && !file.startsWith(dir + path.sep)) return null;
+	if (!committed[dir].has(path.relative(dir, file).split(path.sep).join('/'))) return null;
 	try { return fs.statSync(file).isFile() ? file : null; } catch { return null; }
 }
 
