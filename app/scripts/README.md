@@ -301,6 +301,15 @@ node app/scripts/test-build.mjs --site shellbros.pages.dev --server dev
 `apstudy.github.io/mathlete`; `--headed` shows the browser so a person can play.
 Each run signs in anonymously, so it makes one anonymous account on that server.
 
+After a push and purge, play the sites as players get them, with nothing served from
+disk (live servers, so one anonymous live account per run):
+
+```bash
+node app/scripts/test-build.mjs --site shellbros.pages.dev --published --allow-live
+```
+
+It also fails on any game file from another build. `--site` takes `quizape.com` too.
+
 ## After a successful build
 
 ```bash

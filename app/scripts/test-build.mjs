@@ -19,8 +19,13 @@
 // --headed leaves the window open for a person to play until they close it. The github.io
 // sites reach the LIVE servers whatever --server says (see SITES), so they need --allow-live.
 //
+// After a push: node app/scripts/test-build.mjs --site <site> --published --allow-live
+// --published serves nothing from disk: the site, the CDN and the servers are all the live ones, as players
+// get them. The local builds only say which build should be there, so it fails on a file from any other
+// one. It also takes --site quizape.com, whose game page embeds shellbros.pages.dev.
+//
 // Exit code 0 only when: the menus load, Play reaches a match (the ammo counter shows), no file
-// from our sites or CDN paths is missing or fails, and no game file loads from an old pinned build.
+// from our sites or CDN paths is missing or fails, and no game file comes from an old build.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -41,8 +46,12 @@ const PLAYWRIGHT_ROOT = process.env.SHELL_TEST_PLAYWRIGHT_ROOT || '/Users/davidb
 const SITES = {
 	'shellbros.pages.dev': { origin: 'https://shellbros.pages.dev', base: '/', dir: SHELLBROS },
 	'shellbros.github.io': { origin: 'https://shellbros.github.io', base: '/', dir: SHELLBROS, liveSockets: true },
-	'mathlete.pages.dev': { origin: 'https://mathlete.pages.dev', base: '/', dir: MATHLETE },
+	// Cloudflare publishes mathlete.pages.dev from the shellbros repo. Before a push this address still plays
+	// mathlete's build (dir), the only way to play that one on a test server.
+	'mathlete.pages.dev': { origin: 'https://mathlete.pages.dev', base: '/', dir: MATHLETE, publishedDir: SHELLBROS },
 	'apstudy.github.io/mathlete': { origin: 'https://apstudy.github.io', base: '/mathlete/', dir: MATHLETE, liveSockets: true },
+	// embed: the page a player opens, which holds the game in a frame.
+	'quizape.com': { origin: 'https://shellbros.pages.dev', base: '/', dir: SHELLBROS, embed: 'https://quizape.com/games/shell-shockers-unblocked/' },
 };
 const CDN_REPOS = {
 	'shellbros/shellbros.github.io': SHELLBROS,
@@ -69,7 +78,7 @@ function fail (msg) {
 }
 
 function parseArgs (argv) {
-	const opts = { site: 'shellbros.pages.dev', server: 'dev', headed: false, play: true, out: null, allowLive: false };
+	const opts = { site: 'shellbros.pages.dev', server: 'dev', headed: false, play: true, out: null, allowLive: false, published: false };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === '--site') opts.site = argv[++i];
@@ -78,10 +87,17 @@ function parseArgs (argv) {
 		else if (a === '--no-play') opts.play = false;
 		else if (a === '--out') opts.out = argv[++i];
 		else if (a === '--allow-live') opts.allowLive = true;
+		else if (a === '--published') opts.published = true;
 		else fail(`unknown argument: ${a}`);
 	}
 	if (!SITES[opts.site]) fail(`--site must be one of: ${Object.keys(SITES).join(', ')}`);
 	if (!SERVERS.includes(opts.server)) fail(`--server must be one of: ${SERVERS.join(', ')}`);
+	if (opts.published) {
+		if (argv.includes('--server')) fail('--published always plays on the LIVE servers: leave out --server');
+		if (!opts.allowLive) fail('--published plays on the LIVE servers: add --allow-live');
+		return opts;
+	}
+	if (SITES[opts.site].embed) fail(`${opts.site} can only be played with --published`);
 	if (SITES[opts.site].liveSockets && !opts.allowLive) {
 		fail(`${opts.site} sends its sockets to the LIVE servers through the mathlete.pages.dev relay (checker.js), ignoring --server. Add --allow-live to run it anyway; a build newer than live gets the wrong-version message there.`);
 	}
@@ -124,6 +140,39 @@ function serve (route, file, cdn) {
 	return route.fulfill({ status: 200, headers, body: fs.readFileSync(file) });
 }
 
+// --published: notes a file that isn't this build's. A pin to the new build can't change; any other address
+// can hold an old copy (jsDelivr keeps one for hours), so its contents are compared with the committed file.
+async function checkPublished (res, site, newSha, r, note) {
+	const url = new URL(res.url());
+	let dir, rest;
+	const m = url.hostname === 'cdn.jsdelivr.net' && url.pathname.match(/^\/gh\/([^/]+\/[^/@]+)(?:@([^/]+))?\/(.*)$/);
+	if (m && CDN_REPOS[m[1]]) {
+		const [, repo, ref = ''] = m;
+		if (ref === newSha[repo]) { r.published++; return; }
+		if (ref !== '' && ref !== 'main' && ref !== 'master') { note(r.cdnOld, `${repo}@${ref}/${m[3]}`); return; }
+		[dir, rest] = [CDN_REPOS[repo], m[3]];
+	} else if (url.origin === site.origin && url.pathname.startsWith(site.base)) {
+		[dir, rest] = [site.publishedDir || site.dir, url.pathname.slice(site.base.length)];
+	} else return;
+	const file = res.status() === 200 && /\.(js|mjs|css|wasm|json)$/.test(rest) && localFile(dir, rest);
+	if (!file) return;
+	let body;
+	try { body = await res.body(); } catch { note(r.uncompared, res.url()); return; }
+	if (body.equals(fs.readFileSync(file))) r.published++;
+	else note(r.stale, res.url());
+}
+
+// The game's page, or its frame on a site that embeds it.
+async function gamePage (page, site) {
+	if (!site.embed) return page;
+	for (let i = 0; i < 120; i++) {
+		const frame = page.frames().find(f => f.url().startsWith(site.origin + site.base));
+		if (frame) return frame;
+		await page.waitForTimeout(500);
+	}
+	throw new Error(`${site.embed} has no frame from ${site.origin}`);
+}
+
 async function launchBrowser (headed) {
 	const { loadPlaywright } = await import(pathToFileURL(path.join(PLAYWRIGHT_ROOT, 'scripts/lib/playwright.mjs')).href);
 	const { chromium } = await loadPlaywright(PLAYWRIGHT_ROOT);
@@ -148,7 +197,7 @@ async function main () {
 	fs.mkdirSync(out, { recursive: true });
 
 	const r = {
-		siteLocal: 0, cdnLocal: 0, cdnOld: [], missing: [], known: [], httpErrors: [], failed: [], cancelled: [],
+		siteLocal: 0, cdnLocal: 0, published: 0, stale: [], uncompared: [], cdnOld: [], missing: [], known: [], httpErrors: [], failed: [], cancelled: [],
 		consoleErrors: [], pageErrors: [], sockets: [], connectLines: [], wrongVersion: false,
 	};
 	const note = (list, item) => { if (!list.includes(item)) list.push(item); };
@@ -159,7 +208,7 @@ async function main () {
 	try {
 		const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 
-		await context.route('**/*', async route => {
+		if (!opts.published) await context.route('**/*', async route => {
 			const url = new URL(route.request().url());
 			if (url.origin === site.origin && url.pathname.startsWith(site.base)) {
 				const file = localFile(site.dir, url.pathname.slice(site.base.length));
@@ -184,13 +233,18 @@ async function main () {
 		});
 
 		const page = await context.newPage();
-		const ours = u => u.startsWith(site.origin) || u.includes('cdn.jsdelivr.net/gh/') || u.includes(`${opts.server}.shellshock.io`);
+		const ours = u => u.startsWith(site.origin) || u.includes('cdn.jsdelivr.net/gh/') || (!opts.published && u.includes(`${opts.server}.shellshock.io`));
+		const checks = [];
+		if (opts.published) page.on('response', res => checks.push(checkPublished(res, site, newSha, r, note)));
 		page.on('response', res => { if (res.status() >= 400 && ours(res.url())) noteUnlessKnown(r.httpErrors, `${res.status()} ${res.url()}`, res.url()); });
 		// ERR_ABORTED is the page cancelling its own request (a download timeout, or menu downloads
 		// dropped when a match starts), not the host failing it: listed, not failed.
 		page.on('requestfailed', req => {
 			if (!ours(req.url())) return;
 			const why = req.failure()?.errorText || '';
+			// mathlete's page has a <script> tag for build.json, which browsers refuse to run. Nothing needs it:
+			// the loader fetches the same file itself.
+			if (why === 'net::ERR_BLOCKED_BY_ORB' && req.resourceType() === 'script' && /\/app\/build\.json$/.test(req.url())) return note(r.known, `${why} ${req.url()}`);
 			note(why === 'net::ERR_ABORTED' ? r.cancelled : r.failed, `${why} ${req.url()}`);
 		});
 		page.on('pageerror', e => note(r.pageErrors, String(e.message || e).slice(0, 300)));
@@ -209,25 +263,26 @@ async function main () {
 
 		const start = Date.now();
 		const secs = () => ((Date.now() - start) / 1000).toFixed(1) + ' s';
-		const url = `${site.origin}${site.base}?portalTest=${opts.server}`;
+		const url = opts.published ? site.embed || site.origin + site.base : `${site.origin}${site.base}?portalTest=${opts.server}`;
 		console.log(`Opening ${url}`);
-		console.log(`  local builds: shellbros @${newSha['shellbros/shellbros.github.io']}, mathlete @${newSha['apstudy/mathlete']}`);
+		console.log(`  ${opts.published ? 'published sites, expecting' : 'local builds:'} shellbros @${newSha['shellbros/shellbros.github.io']}, mathlete @${newSha['apstudy/mathlete']}`);
 		await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
 
-		let menus = false, match = false;
+		let menus = false, match = false, game;
 		try {
-			await page.waitForSelector('button.play-button', { state: 'visible', timeout: 120000 });
+			game = await gamePage(page, site);
+			await game.waitForSelector('button.play-button', { state: 'visible', timeout: 120000 });
 			menus = true;
 			console.log(`  menus up after ${secs()}`);
-		} catch {
-			console.log(`  menus NOT up after ${secs()}`);
+		} catch (e) {
+			console.log(`  menus NOT up after ${secs()}: ${e.message.split('\n')[0]}`);
 		}
 		await page.screenshot({ path: path.join(out, '1-menus.png') });
 
 		if (menus && opts.play) {
 			try {
-				await page.click('button.play-button', { timeout: 30000 });
-				await page.waitForFunction(() => /\d+\s*\/\s*\d+/.test(document.getElementById('ammo')?.textContent || ''), null, { timeout: 90000 });
+				await game.click('button.play-button', { timeout: 30000 });
+				await game.waitForFunction(() => /\d+\s*\/\s*\d+/.test(document.getElementById('ammo')?.textContent || ''), null, { timeout: 90000 });
 				match = true;
 				console.log(`  in a match after ${secs()}`);
 				await page.waitForTimeout(8000);
@@ -237,9 +292,13 @@ async function main () {
 			await page.screenshot({ path: path.join(out, '2-match.png') });
 		}
 
-		const gameFile = s => /\/(js|rust|maps|models|img|sound|language)\//.test('/' + s.split('/').slice(1).join('/'));
+		// A body still downloading when the run ends is left out, not waited for.
+		await Promise.race([Promise.allSettled(checks), page.waitForTimeout(10000)]);
+
+		const gameFile = s => /\/(js|styles|rust|maps|models|img|sound|language)\//.test('/' + s.split('/').slice(1).join('/'));
 		const oldGameFiles = r.cdnOld.filter(gameFile);
-		const ok = menus && (match || !opts.play) && !r.missing.length && !r.httpErrors.length && !r.failed.length && !oldGameFiles.length && !r.wrongVersion;
+		const ok = menus && (match || !opts.play) && !r.missing.length && !r.httpErrors.length && !r.failed.length && !oldGameFiles.length && !r.stale.length && !r.wrongVersion
+			&& (!opts.published || r.published > 0);
 
 		const list = (label, items, n = 12) => {
 			console.log(`${label}: ${items.length}`);
@@ -247,10 +306,14 @@ async function main () {
 			if (items.length > n) console.log(`   ... ${items.length - n} more`);
 		};
 		console.log('');
-		console.log(`Served from the local build: ${r.siteLocal} site files, ${r.cdnLocal} CDN files`);
+		if (opts.published) {
+			console.log(`Served from disk: nothing. Files from the expected build: ${r.published}`);
+			list('Old copies (contents are not the expected build)', r.stale);
+			list('Could not be compared', r.uncompared);
+		} else console.log(`Served from the local build: ${r.siteLocal} site files, ${r.cdnLocal} CDN files`);
 		list('Old pinned CDN files (from the real jsDelivr)', r.cdnOld);
 		list('Missing from the local build', r.missing);
-		list('Known gaps (data/, left out on purpose; not failed)', r.known);
+		list('Known gaps (not failed)', r.known);
 		list('HTTP errors (our sites, CDN, server)', r.httpErrors);
 		list('Failed requests (our sites, CDN, server)', r.failed);
 		list('Cancelled by the page (not failed)', r.cancelled);
