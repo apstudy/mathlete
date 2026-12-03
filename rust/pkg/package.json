@@ -1,0 +1,14 @@
+{
+  "name": "shellshock-render",
+  "type": "module",
+  "description": "WebGL2 renderer for the wasm client (spike)",
+  "version": "0.1.0",
+  "files": [
+    "render_bg.wasm",
+    "render.js"
+  ],
+  "main": "render.js",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
