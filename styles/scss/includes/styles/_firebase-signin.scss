@@ -7,8 +7,11 @@
 	background: none !important;
 }
 
+// Never narrower than FirebaseUI's own px layout (its stylesheet, inc_firebase.php): 220px buttons inside
+// 24px of padding each side. 24em alone is less than that on a phone whose page is under about 380px
+// tall (em is sized from the height; Safari's bars take some), and the buttons' text wrapped onto two lines.
 #firebaseui-auth-container {
-	width: 24em;
+	width: max(24em, 268px);
 }
 #firebaseSignInPopup #btn_horizontal{
 	display: none !important;

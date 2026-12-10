@@ -9,6 +9,13 @@
     padding: 2em 2em 0;
 }
 
+// On a phone held sideways (about 34em tall) the popup was 33.5em, edge to edge.
+@media (max-height: 500px) {
+	html.touch-mode #tutorialPopup .popup_sm_content {
+		padding-top: var(--ss-space-md);
+	}
+}
+
 .tutorial-keyboard {
 	width: 19em;
 }
@@ -143,4 +150,187 @@
 .tutorial-mouse {
     max-width: 100%;
     height: auto;
+}
+
+// --- How to Play in touch mode (controls.js) -------------------------------------------------------
+//
+// A phone held sideways with the touch controls where a match puts them. The picture's sticks and
+// buttons @extend the real ones (_touch.scss), so they keep their sizes, places and colours; those
+// are in --tu, a hundredth of the screen's height, and here of the picture's screen. The picture's
+// classes are its own (touch-howto-*): the realclient harness finds the real controls by class.
+
+.touch-howto-phone {
+	width: fit-content;
+	margin: 0 auto;
+	padding: 0.6em 1.3em;
+	border-radius: 1.8em;
+	background: #10212a;
+	box-shadow: 0 0.25em 0 rgba(0, 0, 0, 0.2);
+}
+
+.touch-howto-screen {
+	// 13em tall: an element's em is 1.95vh times --ui-scale (_utilities.scss). --tu must be a length,
+	// not em, or each control would read it in its own font size. 2:1, about a phone's shape. Any
+	// taller and the popup runs past a phone's 34.2em where the tips wrap (Russian on an iPhone SE).
+	--tu: calc(0.13 * 1.95 * var(--vh) * var(--ui-scale));
+	position: relative;
+	width: calc(200 * var(--tu));
+	height: calc(100 * var(--tu));
+	border-radius: 0.9em;
+	overflow: hidden;
+	// A sky over the ground, darker than the game's so the see-through buttons show.
+	background: linear-gradient(to bottom, #2b6a88, #1f4f66 55%, #2f4a33 55%, #243a28);
+}
+
+// Where the thumbs go: the left 40% moves (rustTouch.mjs STICK_ZONE), the rest looks.
+.touch-howto-zone {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 40%;
+	width: 0.12em;
+	// Dashes drawn, not a dashed border: WebKit sometimes left so thin a border out.
+	background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.35) 0 0.4em, transparent 0.4em 0.8em);
+}
+
+.touch-howto-target {
+	position: absolute;
+	left: 50%;
+	top: 35%;
+	height: calc(28 * var(--tu));
+	transform: translate(-50%, -50%);
+}
+
+.touch-howto-caption {
+	position: absolute;
+	transform: translateX(-50%);
+	// One line where it fits; a long one (Russian) wraps rather than run into the buttons.
+	width: max-content;
+	max-width: calc(50 * var(--tu));
+	text-align: center;
+	font-size: 80%;
+	color: var(--ss-vip-yellow);
+	text-shadow: 0 0.1em 0.2em rgba(0, 0, 0, 0.7);
+}
+
+// Over the movement stick (left 14, 30 across, bottom 12).
+.touch-howto-move {
+	left: calc(29 * var(--tu));
+	bottom: calc(45 * var(--tu));
+}
+
+// Under the look stick, in the open between the line and the buttons (melee starts at 139).
+.touch-howto-look {
+	left: calc(114 * var(--tu));
+	bottom: calc(5 * var(--tu));
+}
+
+.touch-howto-stick {
+	@extend .touch-stick;
+}
+
+.touch-howto-knob {
+	@extend .touch-stick-knob;
+}
+
+// Virtual Stick's look stick comes up where the thumb comes down: drawn in the open, not at its rest.
+.touch-howto-look-stick {
+	@extend .touch-look-stick;
+}
+
+.touch-howto-screen .touch-howto-stick.touch-howto-look-stick {
+	right: calc(71 * var(--tu));
+	bottom: calc(21 * var(--tu));
+}
+
+.touch-howto-btn { @extend .touch-btn; }
+.touch-howto-fire { @extend .touch-fire; }
+.touch-howto-aim { @extend .touch-aim; }
+.touch-howto-jump { @extend .touch-jump; }
+.touch-howto-reload { @extend .touch-reload; }
+.touch-howto-swap { @extend .touch-swap; }
+.touch-howto-grenade { @extend .touch-grenade; }
+.touch-howto-melee { @extend .touch-melee; }
+
+// Chat and pause, like the pause menu's buttons (CORNER_CLASS, touchButtons.mjs), where the account panel
+// puts them in play: its row var(--ss-space-md) from the top and var(--home-screen-r-padding) from the
+// right, the buttons 3em square and var(--ss-space-lg) / 3 apart (.btn-account-w-icon). In the page's em,
+// as those are: here a phone's held sideways (--ui-scale 1.5), 1.95 * 1.5 hundredths of its height.
+.touch-howto-corner {
+	position: absolute;
+	top: var(--ss-space-md);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	font-size: calc(1.95 * 1.5 * var(--tu));
+}
+
+.touch-howto-pause { right: var(--home-screen-r-padding); }
+.touch-howto-chat { right: calc(var(--home-screen-r-padding) + 3em + var(--ss-space-lg) / 3); }
+
+// The key: each button as in the picture, its name under it.
+.touch-howto-key {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.4em 0.7em;
+	margin: 0.7em 0 0;
+	padding: 0;
+
+	li {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		max-width: 4.6em;
+	}
+
+	// On the screen's colour, as the real ones are over the game.
+	.touch-howto-chip {
+		position: relative;
+		width: 2em;
+		height: 2em;
+		border-radius: 50%;
+		background: #1f4f66;
+	}
+
+	.touch-howto-btn {
+		position: absolute;
+		inset: 0;
+		width: auto;
+		height: auto;
+		font-size: 1em;
+		border-width: 0.1em;
+	}
+
+	// Pause and chat: square, as in the picture, and two-thirds the size of their 3em (the chip's 2em).
+	.touch-howto-chip-corner {
+		border-radius: var(--border-radius);
+	}
+
+	.touch-howto-corner {
+		inset: 0;
+		width: auto;
+		height: auto;
+		font-size: calc(2em / 3);
+	}
+}
+
+.touch-howto-label {
+	margin-top: 0.2em;
+	font-size: 75%;
+	line-height: 1.1;
+	text-align: center;
+	color: var(--ss-vip-yellow);
+}
+
+.touch-howto-tips {
+	margin: 0.6em auto 0;
+	padding: 0;
+	width: fit-content;
+
+	li {
+		padding-top: 0.25em;
+		padding-bottom: 0.25em;
+	}
 }

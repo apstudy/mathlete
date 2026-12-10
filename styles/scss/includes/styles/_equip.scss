@@ -376,6 +376,106 @@
 #equip_panel_middle > .panel_tabs {
 	margin-top: 3em;
 }
+
+// In touch mode, the screen's height and no more. The item grid's height above is a desktop's: on a phone
+// held sideways (1.5x text, --ui-scale) it took the right column about 190px past the bottom, and the
+// middle column with it (the two share the grid's one row), so the weapon selector, the colours and the
+// Redeem and Photo Booth buttons were off the screen. Here the row is the wrapper's height, and the item
+// grid takes what the right column has left, and scrolls.
+html.touch-mode {
+	.home-main-wrapper {
+		grid-template-rows: minmax(0, 1fr);
+	}
+
+	.home-main-wrapper > .equip_panel {
+		min-height: 0;
+	}
+
+	#equip_sidebox,
+	#item-smack-down {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 0;
+		min-height: 0;
+	}
+
+	// At least the column's width, as on a computer. Its center_h (margin: 0 auto) in this flex column
+	// makes it as wide as its contents: with no tiles (Sold Out, Out of Cluck) that was the grid's two
+	// gaps, under 1em, and the message in it (absolute, and the grid hides what overflows sideways) was
+	// cut down to a sliver.
+	#item-smack-down > #item_grid {
+		flex: 1 1 0;
+		min-height: 0;
+		height: auto;
+		min-width: 100%;
+	}
+}
+
+// Phones held sideways (touch mode under 500px tall, --ui-scale 1.5: _touch.scss). The doll is raised
+// there (rustDoll.mjs liftForUiScale), into the top of the middle column.
+@media (max-height: 500px) {
+	html.touch-mode {
+		// The right column always on the screen: the middle one gives way. With auto the middle column was
+		// at least as wide as its widest content (the tabs, 35em, until they moved over the right column,
+		// below), and on a screen narrower than about 76em (an iPhone 13 at 844x390; an Android phone with
+		// its buttons down the side, or with the game installed as an app) that pushed the right column,
+		// and its right-hand tiles, part way off the screen.
+		.home-main-wrapper {
+			grid-template-columns: minmax(0, 1fr) var(--ss-aside-panel-width);
+		}
+
+		// The Shop, Featured and Skins tabs over the right column, in the gap between the account panel and
+		// the column, rather than over the top of the middle one, where they covered the raised doll.
+		// Positioned from the middle column, whose right edge is the right column's left. Each tab at least
+		// as wide as its word (French wraps to two lines), in a little smaller text: at 1.4 the longest
+		// words (Spanish, Dutch) still leave room in the column.
+		#equip_panel_middle > .panel_tabs {
+			position: absolute;
+			top: -0.15em;
+			left: 100%;
+			width: var(--ss-aside-panel-width);
+			margin-top: 0;
+			padding: 0 var(--ss-space-sm);
+			grid-template-columns: repeat(3, minmax(min-content, 1fr));
+
+			.ss_bigtab {
+				--ui-scale: 1.4;
+				height: 2.6em;
+				min-width: 0;
+				padding: 0 0.3em;
+				line-height: 1;
+			}
+		}
+
+		// "Hervorgehoben", one word, is 11.3em in the tab's font: the three only fit the column smaller.
+		#app.de #equip_panel_middle > .panel_tabs .ss_bigtab {
+			--ui-scale: 1.2;
+			padding: 0 var(--ss-space-micro);
+		}
+
+		// The shop's products smaller (all of a tile is in em): at the menus' 1.5 four filled the column to the
+		// bottom of the screen, and a fifth (the premium item, when there is one) was off it, and the page
+		// scrolled. At this size five fit, in every language (French and Russian wrap the most).
+		#equip_panel_right .single-egg-store-item {
+			--ui-scale: 1.1;
+		}
+
+		// Sold Out and Out of Cluck (item-grid.js) in the grid's box, smaller: at 1.5 the message was
+		// taller than the box (the inventory's grid is about 13em high), and ran over its border.
+		#equip_panel_right .soldout {
+			width: calc(100% - 1em) !important;
+			padding: 0 var(--ss-space-md);
+		}
+
+		#equip_panel_right .soldout_head {
+			font-size: 1.6em;
+		}
+
+		#equip_panel_right .soldout_text {
+			font-size: 0.9em;
+		}
+	}
+}
 #equip_panel_middle #item_grid, #equip_panel_middle #item_grid {
 	height: auto;
 }
@@ -730,6 +830,14 @@
 #buyItemPopup {
 	z-index: 2003 !important;
 	width: 23em;
+}
+
+// The item's picture: 12em, its size on a 1080p screen. Sized only by its width and height attributes it
+// was 250px on every screen: 17em on a Chromebook, and 25em on a phone held sideways, where the popup
+// was taller than the screen.
+#buyItemCanvas {
+	width: 12em;
+	height: 12em;
 }
 #buyItemPopup h1, #physicalUnlockPopup h1 {
 	font-family: 'Nunito', sans-serif; 

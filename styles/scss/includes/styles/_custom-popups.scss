@@ -2,8 +2,10 @@
 	padding: 0;
     background: 0;
     border: 0;
+	// 50em, or as wide as fits the screen's height (less 1.5em above and below) at the picture's 800:574: on a phone held
+	// sideways (about 34em tall) 50em made it 36em tall, close button and Get It Now off the screen.
 	img {
-		width: 50em;
+		width: min(50em, calc((100 * var(--vh) - 3em) * 800 / 574));
 		&:hover {
 			cursor: pointer;
 		}

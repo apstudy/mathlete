@@ -3,7 +3,7 @@
 	display: flex;
 	flex-direction: row;
 	justify-content: center;
-	width: 100vw; height: 100vh;
+	width: 100vw; height: calc(100 * var(--vh));
 	position: absolute;
 	top: 0px; left: 0px;
 	pointer-events: none;
@@ -18,8 +18,8 @@
 #maskmiddle {
 	background: url('../img/scope.webp') center center no-repeat;
 	background-size: contain;
-	width: 100vh;
-	height: 100vh;
+	width: calc(100 * var(--vh));
+	height: calc(100 * var(--vh));
 }
 
 .crosshair {

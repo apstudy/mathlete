@@ -114,4 +114,6 @@
 .photo-booth .paper-doll-click-container {
     height: 28em;
     width: 39em;
+    // A finger on it drags the egg round (rustDoll.mjs), rather than scrolling or zooming the page.
+    touch-action: none;
 }

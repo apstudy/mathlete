@@ -15,6 +15,17 @@
 	z-index: 2002;
 }
 
+// The width a popup without one of its own can grow to: at most 45.6em (half a 16:9 screen), and the
+// screen less 1em each side. Centred at left: 50%, a popup's width was the space right of that, half the
+// screen, so it changed with the screen's shape: 45.6em on a 16:9 screen, 32em at 5:4, 30em on a phone
+// held sideways (where text wrapped into a popup taller than the screen), and 60em on an ultrawide. The
+// right edge sets that space; fit-content keeps a popup as narrow as its content, and one whose content is
+// wider (the Settings popup's 56em) as wide as that. The transform still centres it.
+.popup_window.centered {
+	right: calc(50% - min(45.6em, 100% - 2em));
+	width: fit-content;
+}
+
 .popup_xl {
 	background: var(--ss-lightbackground);
 	border: var(--ss-space-sm) solid var(--ss-blue3);
@@ -26,8 +37,26 @@
 	color: var(--ss-white);
 }
 
+// --popup-lg-pad: also the Christmas Gifts header's negative margin (_gift-links.scss), so it reaches the edges.
 .popup_lg {
-	padding: var(--ss-space-xxl);
+	--popup-lg-pad: var(--ss-space-xxl);
+	padding: var(--popup-lg-pad);
+}
+
+// On a phone held sideways (the larger --ui-scale, _touch.scss) the screen is about 34em tall, and 2.3em
+// above and below a large popup's content took an eighth of it.
+@media (max-height: 500px) {
+	html.touch-mode .popup_lg {
+		--popup-lg-pad: var(--ss-space-lg);
+	}
+
+	// The two control panels, the Settings and Game Options popups, were about 33.5em and 34em tall there,
+	// edge to edge. A little smaller than the rest of the page (1.4x, not 1.5x) they're 31em and 32em,
+	// with everything in them in proportion as before.
+	html.touch-mode #settingsPopup,
+	html.touch-mode #gameOptionsPopup {
+		--ui-scale: 1.4;
+	}
 }
 
 .popup_lg h1 {
@@ -78,6 +107,30 @@
 	height: 2em;
 	text-shadow: var(--ss-box-shadow-2);
 	transition: all .2s ease-in-out;
+}
+
+// The title row, the same in every popup that has a title (the Settings popup's, _settings-popup.scss):
+// the title at the popup's top padding, its line as tall as the close button (2em of the popup's font),
+// and the button at that same top, so the two share a middle. A small popup's title is in the shell
+// (#popup_title); a large popup's is its header slot (popup.js, .has-popup-title).
+.popup_sm .popup_close,
+.popup_lg.has-popup-title > .popup_close {
+	top: var(--ss-space-lg);
+}
+
+.popup_sm #popup_title {
+	line-height: calc(2 / 1.2); // h3: 1.2em
+}
+
+.popup_lg.has-popup-title {
+	padding-top: var(--ss-space-lg);
+}
+
+.popup_lg_title {
+	margin-top: 0;
+	line-height: calc(2 / 1.6); // h1: 1.6em
+	// Clear of the close button on both sides, so a long title stays centred.
+	padding-inline: calc((2em + var(--ss-space-md)) / 1.6);
 }
 
 .popup_close:hover {

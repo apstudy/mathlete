@@ -375,6 +375,14 @@ export class Doll {
         wasm.doll_set_color(this.__wbg_ptr, idx);
     }
     /**
+     * The egg `f` of the canvas's height higher than the camera puts it (0 to 1), out of the way of
+     * menus drawn larger (a phone's --ui-scale). Not in the photo booth, which has the screen to itself.
+     * @param {number} f
+     */
+    set_lift(f) {
+        wasm.doll_set_lift(this.__wbg_ptr, f);
+    }
+    /**
      * particles.webp, for the grenade preview and the death burst.
      * @param {ImageBitmap} image
      */
@@ -613,7 +621,9 @@ export class Game {
      * own names (the bundle's minifier renames some of the obvious ones, so
      * the page can't use them). The player list, kill feed and chat change
      * rarely: they come from [`Game::roster`], fetched when `rosterVersion`
-     * changes; `positions` is every player's `[id, x, y, z]`, flat.
+     * changes; `positions` is `[id, x, y, z]`, flat, of the players a sound is
+     * following, for the page to move it with them. Not every player's: the page
+     * (and so anything added to it) gets no more of where players are than it hears.
      * @returns {string}
      */
     hud() {
@@ -769,13 +779,6 @@ export class Game {
         return ret !== 0;
     }
     /**
-     * 1 fire, 2 swap, 3 reload, 4 melee.
-     * @param {number} action
-     */
-    press(action) {
-        wasm.game_press(this.__wbg_ptr, action);
-    }
-    /**
      * The quality ladder's rung, or -1 for fixed quality (autoDetail off).
      * @returns {number}
      */
@@ -855,22 +858,6 @@ export class Game {
         wasm.game_set_auto_respawn(this.__wbg_ptr, on);
     }
     /**
-     * 0 first person, 1 third person behind us, 2 orbiting the map (tests,
-     * spectating).
-     * @param {number} mode
-     */
-    set_camera_mode(mode) {
-        wasm.game_set_camera_mode(this.__wbg_ptr, mode);
-    }
-    /**
-     * Held keys (`CONTROL` bits: up 1, down 2, left 4, right 8, jump 16,
-     * fire 32, melee 64, scope 128).
-     * @param {number} keys
-     */
-    set_controls(keys) {
-        wasm.game_set_controls(this.__wbg_ptr, keys);
-    }
-    /**
      * Player `id`'s name as the page shows it (safe names, muting): their
      * floating name tag shows it too.
      * @param {number} id
@@ -881,6 +868,14 @@ export class Game {
         const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         wasm.game_set_display_name(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * Frames drawn every `n`th refresh: 2 with the Cap Framerate setting (the engine skips every
+     * other), 1 without. The quality ladder measures against that rate.
+     * @param {number} n
+     */
+    set_frame_divisor(n) {
+        wasm.game_set_frame_divisor(this.__wbg_ptr, n);
     }
     /**
      * The matchmaker's join details, sent when the game socket is ready.
@@ -920,13 +915,6 @@ export class Game {
      */
     set_join_options(hide_badge, session, observe) {
         wasm.game_set_join_options(this.__wbg_ptr, hide_badge, session, observe);
-    }
-    /**
-     * @param {number} yaw
-     * @param {number} pitch
-     */
-    set_look(yaw, pitch) {
-        wasm.game_set_look(this.__wbg_ptr, yaw, pitch);
     }
     /**
      * The first connected gamepad (`navigator.getGamepads()`), which only a
@@ -1051,10 +1039,51 @@ export class Game {
         wasm.game_spectate(this.__wbg_ptr, on);
     }
     /**
-     * @param {number} power
+     * Touch: the aim button's toggle.
+     * @param {boolean} on
      */
-    throw_grenade(power) {
-        wasm.game_throw_grenade(this.__wbg_ptr, power);
+    touch_aim(on) {
+        wasm.game_touch_aim(this.__wbg_ptr, on);
+    }
+    /**
+     * Touch: a button pressed or let go, by its control's binding name ("fire", "jump",
+     * "reload", "swap_weapon", "grenade", "melee"). Returns the page bits key_down does.
+     * @param {string} name
+     * @param {boolean} pressed
+     * @returns {number}
+     */
+    touch_control(name, pressed) {
+        const val2 = +pressed;
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.game_touch_control(this.__wbg_ptr, ptr0, len0, val2);
+        return ret >>> 0;
+    }
+    /**
+     * Touch: a drag on the look area (or the fire button), in CSS pixels.
+     * @param {number} dx
+     * @param {number} dy
+     */
+    touch_look(dx, dy) {
+        wasm.game_touch_look(this.__wbg_ptr, dx, dy);
+    }
+    /**
+     * Touch: the look stick (the Look Controls setting's Virtual Stick), where it leans in its
+     * circle (x right, y down, length up to 1); it turns every frame (poll_input) until it's let
+     * go (0, 0).
+     * @param {number} x
+     * @param {number} y
+     */
+    touch_look_stick(x, y) {
+        wasm.game_touch_look_stick(this.__wbg_ptr, x, y);
+    }
+    /**
+     * Touch: the movement stick, where it leans in its circle (x right, y down, length up to 1).
+     * @param {number} x
+     * @param {number} y
+     */
+    touch_move(x, y) {
+        wasm.game_touch_move(this.__wbg_ptr, x, y);
     }
     /**
      * Item meshes the players in the game wear that aren't loaded yet. Each

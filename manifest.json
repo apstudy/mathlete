@@ -1,9 +1,12 @@
 {
+	"id": "/",
 	"short_name": "Shell Shockers",
 	"name": "Shell Shockers",
+	"description": "The egg shooter: online multiplayer battles with eggs.",
 	"theme_color": "#0B93BD",
 	"background_color": "#0a5771",
-	"display": "standalone",
+	"display": "fullscreen",
+	"orientation": "landscape",
 	"icons": [
 		{
 			"src": "favicon192.png",
@@ -14,9 +17,22 @@
 			"src": "favicon512.png",
 			"type": "image/png",
 			"sizes": "512x512"
+		},
+		{
+			"src": "favicon-maskable192.png",
+			"type": "image/png",
+			"sizes": "192x192",
+			"purpose": "maskable"
+		},
+		{
+			"src": "favicon-maskable512.png",
+			"type": "image/png",
+			"sizes": "512x512",
+			"purpose": "maskable"
 		}
 	],
-	"start_url": "/?utm_source=homescreen",
+	"start_url": "/?utm_source=app",
+	"scope": "/",
 	"gcm_sender_id": "482941778795",
 	"gcm_sender_id_comment": "Do not change the GCM Sender ID"
 }

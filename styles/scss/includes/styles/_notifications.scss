@@ -7,8 +7,11 @@
 	min-height: 2em;
 	line-height: 1.2;
 }
+// 36em, or the screen less the popup's padding and a little room: on a phone held sideways (about 34em
+// tall) 36em ran the popup off the top and bottom of the screen, Next button and all. Elsewhere the
+// screen is 51em, so it stays 36em.
 .notify-group {
-	height: 36em;
+	height: min(36em, calc(100 * var(--vh) - 3.5em));
 	width: 23em;
 	padding: var(--ss-space-lg);
     color: var(--ss-white);

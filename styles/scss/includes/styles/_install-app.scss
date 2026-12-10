@@ -1,0 +1,107 @@
+/* ------------------------------------------- The home screen app (install-app-popup.js) -- */
+
+// The corner button: white on yolk, like the other corner icons on blue.
+.btn-install-app i {
+	color: var(--ss-white);
+}
+
+// Sized for a phone held sideways: wide and short, the steps side by side.
+.install-app-popup {
+	.popup_sm_content {
+		max-width: 38em;
+	}
+
+	.install-app-pitch {
+		display: flex;
+		align-items: center;
+		gap: var(--ss-space-md);
+		text-align: left;
+		margin: var(--ss-space-sm) 0;
+	}
+
+	.install-app-icon {
+		width: 3.5em;
+		height: 3.5em;
+		flex: none;
+		border-radius: 22%;
+	}
+
+	.install-app-steps {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: var(--ss-space-sm);
+		counter-reset: install-app-step;
+		list-style: none;
+		margin: var(--ss-space-sm) 0;
+		padding: 0;
+
+		li {
+			counter-increment: install-app-step;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: .25em;
+			padding: var(--ss-space-sm);
+			border-radius: var(--ss-space-sm);
+			background: rgba(12, 87, 111, .45);
+		}
+	}
+
+	// The step's number, then its icon: what to look for on the screen.
+	.install-app-step-icon {
+		display: flex;
+		align-items: center;
+		gap: .3em;
+		font-size: 1.8em;
+		line-height: 1;
+
+		&::before {
+			content: counter(install-app-step);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 1.5em;
+			height: 1.5em;
+			border-radius: 50%;
+			background: var(--ss-yolk);
+			font-size: .5em;
+		}
+
+		// The page sizes every element (* { font-size }), so they'd ignore the size above.
+		> * {
+			font-size: inherit;
+		}
+
+		svg,
+		img {
+			width: 1em;
+			height: 1em;
+		}
+
+		img {
+			border-radius: 22%;
+		}
+	}
+
+	.install-app-step-hint {
+		font-weight: normal;
+		opacity: .85;
+	}
+
+	.install-app-note,
+	.install-app-hint {
+		margin-top: var(--ss-space-sm) !important;
+	}
+
+	.install-app-note a {
+		color: var(--ss-white);
+		text-decoration: underline;
+		white-space: nowrap;
+	}
+
+	.install-app-hint {
+		font-weight: normal;
+		font-size: .9em;
+		opacity: .85;
+	}
+}

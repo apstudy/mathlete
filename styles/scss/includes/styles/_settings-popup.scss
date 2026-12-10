@@ -58,8 +58,166 @@
 	margin-left: 3em;
 }
 
+// The settings tabs share one grid cell, so the popup is as tall as the tallest tab (instead of the
+// 25em above, which left a gap under the shorter ones) and keeps that height when the tab changes.
+// The others are hidden by visibility, which keeps their size and stops clicks and focus.
+#settingsPopup #popupInnards {
+	display: grid;
+	min-height: 0;
+}
+
+#settingsPopup #popupInnards > .settings-section {
+	grid-area: 1 / 1;
+}
+
+.settings-tab-hidden {
+	visibility: hidden;
+}
+
 .settings-section {
-	width: 35em;
+	width: 56em;
+}
+
+// Three equal columns, each wide enough for a 14em slider and its value, or a 9em key box and its name.
+.settings-columns {
+	--settings-column-gap: 1.5em;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	column-gap: var(--settings-column-gap);
+}
+
+// Two of the three columns, under one heading; its own two columns line up with the outer ones
+// (same gap, so each is (2 columns + gap - gap) / 2 = one column).
+.settings-span-2 {
+	grid-column: span 2;
+}
+
+.settings-columns-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: var(--settings-column-gap);
+}
+
+// The keyboard tab's bindings, one row each under the heading. Dense flow puts each binding in the first
+// free row of its column, so the second column starts at the top as well, not after the first's last row.
+// The gap under the heading is the controller tab's (ss_margintop on its columns), divided by 1.2 to
+// be in the popup's em rather than the h3's.
+.settings-keybindings {
+	grid-auto-flow: row dense;
+	align-content: start;
+}
+
+.settings-keybindings > h3 {
+	grid-column: 1 / -1;
+	margin-bottom: calc(var(--ss-space-md) / 1.2);
+}
+
+.settings-binding-left {
+	grid-column: 1;
+}
+
+.settings-binding-right {
+	grid-column: 2;
+}
+
+// A row's gap above the mouse checkboxes, which puts Invert Mouse level with Spectate: Up (in English;
+// the sliders' headings are a different height from the binding rows, so it's set by eye).
+.settings-mouse-toggles {
+	margin-top: 2.35em;
+}
+
+.settings-span-all {
+	grid-column: 1 / -1;
+}
+
+// The last tab: sound, view and detail; the checkboxes; server, language and privacy. Two rows, the second
+// holding only the last checkbox and Privacy Options, and the first column spanning both. The rows keep
+// their own heights (start), rather than sharing out the tallest tab's, so the last checkbox follows on.
+#settings_misc {
+	align-content: start;
+}
+
+.settings-misc-first {
+	grid-row: span 2;
+}
+
+// 1em down puts Hold to Aim's text level with Sound Effects' and Servers' (the headings' 1.2em top margin
+// and half their 1.8em line, less the checkbox's 0.4em top margin and half its line).
+.settings-misc-toggles {
+	padding-top: 1em;
+}
+
+.settings-misc-last {
+	grid-column: 2;
+}
+
+// Level with the last checkbox's box (0.4em down, 1.9em tall), the button being 2em.
+#settings_misc .settings-misc-privacy {
+	grid-column: 3;
+	align-self: start;
+	margin-top: 0.35em;
+	margin-bottom: 0;
+}
+
+// A key box and its name. The name wraps beside the box rather than running into the next
+// column (some languages' are twice the English length).
+.settings-binding {
+	display: flex;
+	align-items: baseline;
+}
+
+.settings-binding .ss_keybind {
+	flex-shrink: 0;
+}
+
+.settings-binding .label {
+	min-width: 0;
+}
+
+// The popup is about 61em wide and an em is 1.95vh, so it fits windows down to 6:5. In narrower
+// ones (a window snapped to half the screen) its contents shrink: 56em * zoom + the popup's
+// padding fits down to the next step (to 4:5, where the old two-column popup stopped fitting).
+// The factor is a variable so the close button (outside #settings, so not zoomed) can follow the title.
+// Less padding above the title and below the buttons than other large popups' 2.3em: the title's line
+// has its own space above the letters, so the bottom gets the bigger value and the two gaps look equal.
+#settingsPopup {
+	--settings-zoom: 1;
+	--settings-pad-top: var(--ss-space-lg);
+	padding-top: var(--settings-pad-top);
+	padding-bottom: var(--ss-space-xl);
+}
+#settingsPopup #settings { zoom: var(--settings-zoom); }
+
+@media (max-aspect-ratio: 6/5) {
+	#settingsPopup { --settings-zoom: 0.8; }
+}
+
+@media (max-aspect-ratio: 1/1) {
+	#settingsPopup { --settings-zoom: 0.62; }
+}
+
+@media (max-aspect-ratio: 4/5) {
+	#settingsPopup { --settings-zoom: 0.48; }
+}
+
+// The title sits at the top of the popup's padding, with the close button centred on it. Its line is
+// 1.6em * 1.25 = 2em of the popup's font, the button's height, so the two share a top. The button is
+// outside #settings, so it takes the zoom itself; zoom scales its top and right as well, so they're
+// divided by it to stay the popup's padding and inset, which don't shrink.
+#settingsPopup #settings > h1 {
+	margin-top: 0;
+	line-height: 1.25;
+}
+
+#settingsPopup .popup_close {
+	zoom: var(--settings-zoom);
+	top: calc(var(--settings-pad-top) / var(--settings-zoom));
+	right: calc(var(--ss-space-md) / var(--settings-zoom));
+}
+
+// The Cancel / Reset / Confirm row ends the popup; without this, .ss_button's bottom margin adds to the padding.
+#settingsPopup .no_margin_bottom {
+	margin-bottom: 0;
 }
 
 .settings-footer .ss_button {

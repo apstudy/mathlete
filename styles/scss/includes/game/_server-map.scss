@@ -20,3 +20,29 @@
 	display: inline;
 	margin-left: 0.1em;
 }
+
+// In play, with the FPS showing (game-screen.js: not while paused), the FPS and the ping side by side,
+// each its name over its number, in the box under the egg total's row: the account panel's, which is
+// var(--ss-space-md) from the top and the egg total's 2.3em tall (.account_eggs), or on a phone its chat
+// and pause buttons' 3em (_touch.scss sets --corner-row-height). The grid fills down each column: FPS's
+// name and number, then ping's.
+#game_screen:not(.is-paused) {
+	#inGameUI {
+		--corner-row-height: 2.3em;
+		top: calc(var(--ss-space-md) + var(--corner-row-height) + var(--ss-space-md));
+		padding: var(--ss-space-md) var(--ss-space-lg);
+	}
+
+	#readouts {
+		display: grid;
+		grid-template-rows: auto auto;
+		grid-auto-flow: column;
+		justify-content: space-around;
+		column-gap: var(--ss-space-lg);
+		text-align: center;
+	}
+
+	#readouts .name {
+		margin-bottom: 0;
+	}
+}

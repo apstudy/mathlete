@@ -1,5 +1,5 @@
 .homescreen-main-wrapper {
-    height: 100vh;
+    height: calc(100 * var(--vh));
     grid-template-columns: auto var(--ss-aside-panel-width);
 
 	#weapon_select {
@@ -40,12 +40,12 @@
 	width: var(--ss-aside-panel-width);
     right: 0;
     top: calc(var(--ss-space-lg)*4);
-    height: calc(100vh - 7em);
+    height: calc(100 * var(--vh) - 7em);
 	z-index: 5;
 }
 
 .home-screen .secondary-aside {
-	max-height: 74vh;
+	max-height: calc(74 * var(--vh));
 }
 
 .secondary-aside-wrap {

@@ -6,7 +6,7 @@
 	justify-content: space-around;
 }
 .stats-container {
-	max-height: 55vh;
+	max-height: calc(55 * var(--vh));
 	padding-bottom: 1em;
     overflow-x: hidden;
     overflow-y: scroll;
@@ -76,7 +76,7 @@
 #play_game {
 	width: 100%;
     margin-top: var(--ss-account-panel-height);
-	height: calc(100vh - var(--ss-account-panel-height));
+	height: calc(100 * var(--vh) - var(--ss-account-panel-height));
 	/* z-index: 2; */
 }
 
@@ -106,7 +106,7 @@
 	width: 28.8em;
 	min-width: 25.8em;
 	padding-bottom: 1.5em;
-    height: 80vh;
+    height: calc(80 * var(--vh));
 }
 
 #panel_front_play #event-notifications img {
@@ -116,6 +116,15 @@
 .play-panel-btn-group {
 	margin-bottom: calc(var(--ss-space-lg)*3);
 	bottom: -1em;
+
+	// While the Game Mode list is open (play-panel.js): above the news / Twitch / YouTube panel
+	// (.secondary-aside, z-index 5), which the list opens up into on a phone. The group's transform
+	// (centered_x) makes it a stacking context of its own, so the list's z-index counts only inside it.
+	// Not always: at 6 the buttons tied with the dark overlay behind popups (dark-overlay.js), came
+	// later in the page, and so stayed bright and tappable over it.
+	&.game-type-open {
+		z-index: 6;
+	}
 
 	button {
 		width: 6em;

@@ -2,7 +2,7 @@
 .profile-page-content {
     border: var(--ss-common-border-width) solid var(--ss-blue5);
 	margin-top: 7em;
-	height: calc(100vh - 10em);
+	height: calc(100 * var(--vh) - 10em);
 }
 
 .profile-page-content .ss_smtab {
@@ -21,7 +21,7 @@
 
 .stat-loading {
 	background-color: var(--ss-blue5);
-    height: 56vh;
+    height: calc(56 * var(--vh));
     position: absolute;
     top: 0;
     z-index: 1;
@@ -71,5 +71,43 @@
 	&.soldout {
 		width: 100% !important;
 		border: 0 !important;
+	}
+}
+// On a phone (the larger --ui-scale, _touch.scss) the panel's em-sized header and margins grow while
+// the stats list's 55vh cap (.stats-container) and the 30em box around it don't fit what's left, so
+// the list ran out of the panel. There, the list takes whatever height the panel has left, and scrolls.
+@media (max-height: 500px) {
+	html.touch-mode {
+		.profile-page-content {
+			display: flex;
+			flex-direction: column;
+		}
+
+		// Full width: center_h's auto margins would shrink it to its content in a flex column.
+		.profile-stat-wrap {
+			flex: 1;
+			min-height: 0;
+			max-height: none;
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+		}
+
+		// The box and the wrapper inside it (stats-content.js, shown once rendered).
+		.profile-stat-wrap .stats-box,
+		.profile-stat-wrap .stats-box > div {
+			flex: 1;
+			min-height: 0;
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.profile-stat-wrap .stats-container {
+			flex: 1;
+			min-height: 0;
+			max-height: none;
+			width: 100%;
+		}
 	}
 }

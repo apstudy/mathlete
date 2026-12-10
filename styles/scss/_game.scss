@@ -11,7 +11,8 @@
 'includes/game/kotc',
 'includes/game/teams',
 'includes/game/pause-screen',
-'includes/game/display-ad';
+'includes/game/display-ad',
+'includes/game/touch';
 
 #options_panel {
     position: absolute;
@@ -106,10 +107,6 @@
 	background-color: rgba(12,87,111, 50%);
     border: var(--ss-common-border-width) solid var(--ss-blue5);
 	pointer-events: none;
-}
-
-#game_screen:not(.is-paused) #inGameUI {
-	top: 2.5em;
 }
 
 /* .is-paused:not(.is-vip) #inGameUI {

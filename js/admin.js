@@ -1526,7 +1526,7 @@
   ];
   var TURNSTILE_ADMIN_PLATFORMS = ["web", "poki", "crazygames", "unknown"];
   var TURNSTILE_ADMIN_OUTCOMES = ["asked", "passed", "failed", "skipped", "badSiteKey", "error", "legacy"];
-  var TURNSTILE_ADMIN_SKIP_REASONS = ["noKey", "loadFailed", "error", "timeout", "missing"];
+  var TURNSTILE_ADMIN_SKIP_REASONS = ["noKey", "loadFailed", "error", "timeout", "missing", "testKey"];
   var TURNSTILE_ADMIN_FAIL_REASONS = [
     { reason: "invalid-input-response", meaning: "Fake, broken or expired token" },
     { reason: "timeout-or-duplicate", meaning: "Token already used, or over 5 minutes old" },
@@ -1561,6 +1561,7 @@
       turnstileRefuseBadSiteKeySection(container, failed ? null : result.refuseBadSiteKey === true);
       turnstileStallScriptsSection(container, failed ? null : result.stallScripts === true);
       turnstileStallFakeTokensSection(container, failed ? null : result.stallFakeTokens === true);
+      turnstileLetCopiesInSection(container, failed ? null : result.letCopiesIn === true);
       if (failed) return;
       turnstileAutoSection(container, result);
       var counts = result.counts || {};
@@ -2076,7 +2077,7 @@
     header2.innerText = "Stall fake tokens";
     container.appendChild(header2);
     var caption = document.createElement("div");
-    caption.innerText = "Like Stall scripts, for every sign-in, with a site or not: an answer whose token Cloudflare calls invalid, whose site key isn't ours, or that Cloudflare says has a wrong secret while other players passed on the same key in the last 2 minutes, is asked once more, then goes silent: no account, and no refusal it could learn from. An expired or reused token on its own, which a real browser can send, is never stalled; the second ask waits the full 2 minutes, so a slow Chromebook can answer. Off: Watch only lets it in, as before.";
+    caption.innerText = "Like Stall scripts, for every sign-in, with a site or not: an answer whose token Cloudflare calls invalid, whose site key isn't ours, or that Cloudflare says has a wrong secret while other players passed on the same key in the last 2 minutes, is asked once more, then goes silent: no account, and no refusal it could learn from. An expired or reused token on its own, which a real browser can send, is never stalled; the second ask waits the full 2 minutes, so a slow Chromebook can answer. A player whose tokens Cloudflare calls invalid both times is let in while there are at most 20 of those an hour, since some are real players. Off: Watch only lets it in, as before.";
     container.appendChild(caption);
     var row = document.createElement("div");
     [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
@@ -2092,6 +2093,28 @@
   function turnstileSetStallFakeTokens(container, on) {
     if (on && !confirm("In Watch only, any sign-in that answers with a fake token will get no account and no answer. Continue?")) return;
     requestAction("setTurnstileStallFakeTokens", { on }, (data) => turnstileAfterSet(container, data));
+  }
+  function turnstileLetCopiesInSection(container, on) {
+    var header2 = document.createElement("h4");
+    header2.innerText = "Let copies in";
+    container.appendChild(header2);
+    var caption = document.createElement("div");
+    caption.innerText = "Copies of our unblock page answer the check with Cloudflare's public test key, so they can never pass it. On: in Watch only, such an answer from a site that isn't ours, and that says which site it is on, is let in like a player whose check couldn't load (skip reason testKey). The same answer from one of our own sites, or with no site, is still treated as a fake key. Off: copies are held as fake keys, as before.";
+    container.appendChild(caption);
+    var row = document.createElement("div");
+    [{ on: false, label: "Off" }, { on: true, label: "On" }].forEach((o) => {
+      var current = o.on === on;
+      var button = addButton(row, o.label, current ? "green" : "blue", () => turnstileSetLetCopiesIn(container, o.on));
+      if (current) {
+        button.style.opacity = "1";
+        button.style.fontWeight = "bold";
+      }
+    });
+    container.appendChild(row);
+  }
+  function turnstileSetLetCopiesIn(container, on) {
+    if (on && !confirm("In Watch only, new players on copies of our page will get accounts without passing the check. Continue?")) return;
+    requestAction("setTurnstileLetCopiesIn", { on }, (data) => turnstileAfterSet(container, data));
   }
   function turnstileSetRefuseBadSiteKey(container, on) {
     if (on && !confirm("In Watch only, sign-ins that answer the check with a site key that isn't ours will be refused. Continue?")) return;
@@ -2411,7 +2434,8 @@
     ["list", [["any", "All lists"], ["bad", "Bad"], ["good", "Good"], ["protected", "Protected"]]],
     ["source", [["any", "All sources"], ["seed", "Seed"], ["admin", "Admin"], ["ai", "AI"]]],
     ["status", [["any", "Any status"], ["live", "Live"], ["waiting", "Waiting"], ["removed", "Removed"]]],
-    ["match_mode", [["any", "Inside or whole"], ["inside", "Inside words"], ["whole", "Whole piece"]]]
+    ["match_mode", [["any", "Inside or whole"], ["inside", "Inside words"], ["whole", "Whole piece"]]],
+    ["needs_review", [["any", "Any review"], ["1", "Needs review"], ["0", "Reviewed"]]]
   ];
   var CHAT_FILTER_SORTS = [["recent", "Newest change"], ["hits", "Most hits"], ["word", "A to Z"]];
   var CHAT_FILTER_MODES = ["off", "log", "rules", "on"];
@@ -2502,7 +2526,7 @@
       modeRadios[mode] = radio;
       modeLabels[mode] = chatFilterEl(label, "span", " " + mode);
     });
-    chatFilterEl(settingsRow, "div", "log: checks and counts, hides nothing new \xB7 rules: the server hides rule hits, the old list decides unsure ones \xB7 on: rules plus the AI");
+    chatFilterEl(settingsRow, "div", "log: checks and counts, hides nothing new \xB7 rules: the server hides rule hits, the old list decides unsure ones, and the AI (when on) watches them \xB7 on: rules plus the AI");
     const domainRow = chatFilterEl(settingsRow, "div");
     chatFilterEl(domainRow, "span", "Allowed link domains (comma-separated): ");
     const domainsInput = chatFilterEl(domainRow, "input");
@@ -2796,7 +2820,8 @@
         tr.insertCell().textContent = w.word;
         tr.insertCell().textContent = w.list;
         tr.insertCell().textContent = w.source;
-        tr.insertCell().textContent = w.status;
+        const marked = Number(w.needs_review) === 1;
+        tr.insertCell().textContent = marked ? w.status + " \xB7 needs review" : w.status;
         tr.insertCell().textContent = w.match_mode === "whole" ? "whole piece" : "inside words";
         tr.insertCell().textContent = w.ai_score === null || w.ai_score === void 0 ? "\u2014" : w.ai_score;
         tr.insertCell().textContent = w.ai_model || "\u2014";
@@ -2805,6 +2830,7 @@
         tr.insertCell().textContent = w.hits;
         const actions = tr.insertCell();
         if (w.status === "waiting") chatFilterButton(actions, "Make live", "green", () => setStatus(w, "live"));
+        if (marked && w.status === "live") chatFilterButton(actions, "Keep", "green", () => setStatus(w, "live"));
         if (w.status === "removed") {
           chatFilterButton(actions, "Restore", "green", () => setStatus(w, "live"));
         } else {

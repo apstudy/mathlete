@@ -4,6 +4,15 @@
 	padding: var(--ss-space-lg);
 }
 
+/* The column .friends-scroll shrinks in, no taller than the screen less the popup's padding and a little
+   room: on a phone held sideways (about 34em tall) the popup was 36em, title and close button off the top.
+   Everywhere else the screen is 51em and the popup about 36em, so this never bites. */
+.friends-popup {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100 * var(--vh) - 5.5em);
+}
+
 .friends-anon-nudge {
 	width: 60%;
 	margin: var(--ss-space-sm) auto;

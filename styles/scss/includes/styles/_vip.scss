@@ -225,7 +225,7 @@
 	padding-left: 5em;
     padding-right: 5em;
 	border: 0;
-	height: 100vh;
+	height: calc(100 * var(--vh));
 	background: 0 0;
 	width: 61em;
 }
@@ -249,10 +249,20 @@
 	z-index: 2;
 }
 
+// The panel, the plans and the art behind them (.vip-club-background, placed from this box). Centred 30em
+// down a popup the screen's height: on a phone held sideways, about 34em tall, that put the plans and
+// their Subscribe buttons off the bottom. There it's centred on the screen; the crown at the top of the art
+// is cropped instead.
 .vip-club {
 	color: var(--ss-vip-brown);
 	width: 31em;
 	top: 30em;
+
+	@media (max-height: 500px) {
+		html.touch-mode #subStorePopup & {
+			top: 50%;
+		}
+	}
 
 	.value {
 		font-size: .7em;

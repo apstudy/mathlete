@@ -186,12 +186,21 @@
 
 /*-- One Signal position and size -- */
 .onesignal-bell-launcher-button {
-	width: 6.2vh !important;
-	height: 6.2vh !important;
+	width: calc(6.2 * var(--vh)) !important;
+	height: calc(6.2 * var(--vh)) !important;
 }
 
 #onesignal-bell-container {
-	bottom: 0.1vh !important;
-	right: 0.1vh !important;
+	bottom: calc(0.1 * var(--vh)) !important;
+	right: calc(0.1 * var(--vh)) !important;
 	display: none !important;
+}
+
+// On a phone (the larger --ui-scale, _touch.scss) 70em is wider than the screen of one with a 16:9
+// screen (768px on a 667px iPhone SE), so the page scrolled sideways. There it's the screen's width.
+@media (max-height: 500px) {
+	html.touch-mode .game-info {
+		min-width: 0;
+		padding: 1em 2em;
+	}
 }

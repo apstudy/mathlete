@@ -5,28 +5,32 @@
 	left: 0px; top: 0px;
 	z-index: 1000;
 	width: 100vw;
-	height: 100vh;
+	height: calc(100 * var(--vh));
 	background: var(--ss-darkoverlay);
 
 }
 
-.splash_ad_image {
-	border: 1em solid var(--ss-white);
-	position: absolute;
-	top: 50%;
-	left: 50%;
+// The picture and its close button (house-ad-big.js): a centred box the picture's size.
+.splash_ad {
 	z-index: 1000;
-	height: 35em;
+	line-height: 0;
 }
 
-.splash_ad_close {
+// 35em tall, or the screen less 2em above and below: on a phone held sideways (about 34em tall) 35em ran
+// off the top and bottom.
+.splash_ad_image {
+	border: 1em solid var(--ss-white);
+	height: min(35em, calc(100 * var(--vh) - 4em));
+}
+
+// Just above the picture's top right corner. It was placed from the screen's middle by margins that fit
+// one picture size, so it missed the corner of any other.
+.splash_ad .splash_ad_close {
 	position: absolute;
 	width: 1.5em;
 	height: 1.5em;
-	top: 50% !important;
-	right: 50% !important;
-	margin-top: -19em;
-	margin-right: -25em;
+	top: -1.5em;
+	right: -1.5em;
 	cursor: pointer;
 }
 
@@ -39,7 +43,7 @@
     min-height: 250px;
     overflow: hidden;
     z-index: 5;	
-    top: 48vh;
+    top: calc(48 * var(--vh));
     left: 50%;
     transform: translate(-50%, 0);
 

@@ -68,7 +68,7 @@
 
 .teamLetter.red {
 	position: absolute;
-	font-size: 3vh;
+	font-size: calc(3 * var(--vh));
 	right: -0.9em;
 	font-weight: bold;
 	color: var(--ss-team-red-dark);
@@ -76,7 +76,7 @@
 
 .teamLetter.blue {
 	position: absolute;
-	font-size: 3vh;
+	font-size: calc(3 * var(--vh));
 	left: -0.9em;
 	font-weight: bold;
 	color: var(--ss-team-blue-dark);

@@ -10,7 +10,7 @@
 
 .player__container {
 	margin: var(--ss-space-lg) var(--ss-space-lg) 0 var(--ss-space-lg);
-	height: 50vh;
+	height: calc(50 * var(--vh));
 	flex: 0 0 200px;
 	max-width: 200px;
 	align-self: flex-start;

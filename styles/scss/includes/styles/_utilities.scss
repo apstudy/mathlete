@@ -1,5 +1,12 @@
 /* ----------------------------------------------------------------- Global -- */
 :root {
+	// The page's height unit: 1vh, except on a phone (html.touch-mode, _touch.scss), where it's a
+	// hundredth of the height that's visible with the browser's bars showing. Heights are written
+	// calc(N * var(--vh)), never Nvh.
+	--vh: 1vh;
+	// Every element's font, and so everything sized in em, times this: larger on a phone (_touch.scss).
+	--ui-scale: 1;
+
 	--select-border: #777;
 	--select-focus: blue;
 	--select-arrow: var(--select-border);
@@ -207,7 +214,7 @@
 	-webkit-box-sizing: border-box; /* Safari/Chrome, other WebKit */
 	-moz-box-sizing: border-box;    /* Firefox, other Gecko */
 	
-	font-size: 1.95vh;
+	font-size: calc(1.95 * var(--vh) * var(--ui-scale));
 
 	scrollbar-width: var(--ss-space-md);
     scrollbar-color: var(--ss-blue3) var(--ss-blue4);
@@ -222,7 +229,7 @@
 }
 
 .height-100vh {
-	height: 100vh;
+	height: calc(100 * var(--vh));
 }
 
 html {

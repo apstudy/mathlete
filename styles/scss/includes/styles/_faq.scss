@@ -4,8 +4,11 @@
 	min-width: 48em;
 }
 
+// The Help and VIP FAQ popups' scrolling box. No taller than the screen leaves: the rest of the Help popup
+// (tabs, padding) is about 7em, so 10em less than the screen keeps it on a phone held sideways, about 34em
+// tall. Everywhere else the screen is 51em, so it stays 30em.
 #feedback_panel {
-	height: 30em;
+	height: min(30em, calc(100 * var(--vh) - 10em));
 	padding: 1em;
 	overflow: auto;
 	overflow-x: hidden;

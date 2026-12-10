@@ -16,6 +16,14 @@
     transform: translate(-50%, 0);
 }
 
+// The emblem reaches 5.5em above the popup, which is centred on its own box: on a phone held sideways
+// (about 34em tall) it ran off the top. Down by half that, the emblem and popup together are centred.
+@media (max-height: 500px) {
+	html.touch-mode #giveStuffPopup.vip {
+		margin-top: 2.75em;
+	}
+}
+
 .popup-title-vip {
 	color: var(--ss-white);
 	text-shadow: 0 0 10px var(--ss-black);
@@ -153,6 +161,42 @@
 
 #giveStuffPopup:not(.twitchDrops) .items-container .grid-item {
 	margin: 0 auto;
+}
+
+// The item's picture: 12em across, its size on a 1080p screen. The tile has no size of its own, so it took
+// the canvas's: 250px, the canvas's width attribute (item.js), on every screen. That's 17em on a Chromebook
+// and 22em on a phone held sideways (1.5x text), where the popup (You've earned a new grenade!) ran off the
+// top and bottom of the screen. The VIP and Twitch Drops popups size their items themselves (above and below).
+#giveStuffPopup:not(.twitchDrops):not(.vip) .items-container .grid-item {
+	width: 12em;
+}
+
+// The egg pack over "+ 500" and the Egg Org splash, at their sizes on a 1080p screen. With no size of their
+// own they were the files' 227 and 800 pixels on every screen: on a phone held sideways the egg pack alone
+// was 20em across.
+// (The Twitch Drops popup's egg pack is 7.5em, below.)
+#giveStuffPopup:not(.twitchDrops) .egg-give-stuff > img {
+	width: 10.8em;
+}
+
+#giveStuffPopup .egg-org-give-stuff {
+	width: 28em;
+}
+
+// Eggs and items together (a redeemed code) on a phone held sideways: the egg pack beside the items, not
+// above them. One above the other they were about 40em tall, on a screen about 34em tall.
+@media (max-height: 500px) {
+	html.touch-mode #giveStuffPopup:not(.twitchDrops):not(.vip) .eggs-and-items {
+		display: grid;
+		grid-template-columns: auto auto;
+		justify-content: center;
+		align-items: center;
+		column-gap: var(--ss-space-lg);
+
+		#popup_title {
+			grid-column: 1 / -1;
+		}
+	}
 }
 
 #giveStuffPopup.twitchDrops .grid-item {

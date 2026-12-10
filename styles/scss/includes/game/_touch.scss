@@ -1,0 +1,380 @@
+// Touch mode (phones and tablets: html.touch-mode, closure/globals.js): the page on a phone's
+// screen, the on-screen controls (src/client/rustTouch.mjs) and the prompt to turn the device sideways.
+//
+// Sizes and places are in --tu: a hundredth of the screen's height on a phone held sideways, and
+// no more than 4.2px on anything taller (a tablet's buttons would otherwise be huge).
+
+.touch-mode {
+	--tu: min(var(--vh), 4.2px);
+	// No pull-to-refresh, overscroll bounce or double-tap zoom.
+	overscroll-behavior: none;
+	touch-action: manipulation;
+}
+
+.touch-mode body {
+	overscroll-behavior: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+// --- The page on a phone's screen (iPhone Safari above all) ----------------------------------
+//
+// Height: Safari's 100vh is the screen with its bars hidden, so the page, sized in vh (every
+// element's font is 1.95vh), ran on under the address bar. --vh (_utilities.scss) is the small
+// viewport here: the height that shows with the bars up. A browser without svh keeps vh.
+//
+// The notch: Safari fits the page between the notch and the other edge (no viewport-fit=cover in
+// the viewport tags), so nothing is placed under it, and fills the bars beside it with the page's
+// background colour: black, here.
+//
+// The background: iPhone Safari has no background-attachment: fixed, so the gradient on html
+// (_utilities.scss) stretched over the whole page, the menus and the text under them. Here it's
+// a fixed layer, the screen's height.
+html.touch-mode {
+	background: #000;
+
+	&::before {
+		content: '';
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 100%;
+		// The screen with the bars hidden (Safari's vh), so it still reaches the bottom as they slide away.
+		height: 100vh;
+		z-index: -1;
+		background: var(--ss-lightoverlay);
+		pointer-events: none;
+	}
+}
+
+@supports (height: 1svh) {
+	html.touch-mode {
+		--vh: 1svh;
+	}
+}
+
+// The menus and HUD half as large again on a phone (--ui-scale, _utilities.scss): sized from the screen's
+// height, as everywhere, they'd be about 7.6px text on one held sideways. Only under 500px tall (a phone
+// held sideways; a tablet is 700px or more), whose wide screen has the room; a tablet's text is already
+// 15px or so, and its 4:3 screen has no spare width. The touch controls are in --tu, not em, so stay as they are.
+@media (max-height: 500px) {
+	html.touch-mode {
+		--ui-scale: 1.5;
+	}
+}
+
+// The pause menu without room for the banner ads touch mode doesn't show (extern.noBannerAds).
+// #respawn-group (_pause-screen.scss) is laid out for them: at least 728px wide (the leaderboard's
+// width) in two columns, the right one for the 300x250. Empty here, they put the menu in the left half
+// of a box centred on the screen, over the logo and the side menu. One column, as wide as the menu;
+// the ads' elements stay, for the ad code. The leaderboard's row spans 2, which would make a second column.
+html.touch-mode #respawn-group {
+	grid-template-columns: auto;
+	min-width: 0;
+}
+
+html.touch-mode #respawn-ad-one {
+	grid-column: 1;
+}
+
+.touch-controls {
+	position: fixed;
+	inset: 0;
+	z-index: 8;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+// The movement stick: resting bottom left, faint; it moves to the thumb while held.
+.touch-stick {
+	position: absolute;
+	left: calc(14 * var(--tu));
+	bottom: calc(12 * var(--tu));
+	width: calc(30 * var(--tu));
+	height: calc(30 * var(--tu));
+	border-radius: 50%;
+	border: calc(0.6 * var(--tu)) solid rgba(255, 255, 255, 0.5);
+	background: rgba(0, 0, 0, 0.18);
+	opacity: 0.45;
+	pointer-events: none;
+
+	&.held {
+		opacity: 0.85;
+	}
+}
+
+// The look stick (the Look Controls setting's Virtual Stick): only there while a thumb holds it, where
+// the thumb came down (rustTouch.mjs Stick; its place here is only where that's measured from).
+.touch-stick.touch-look-stick {
+	display: none;
+	left: auto;
+	right: calc(14 * var(--tu));
+
+	&.held {
+		display: block;
+	}
+}
+
+.touch-stick-knob {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: calc(13 * var(--tu));
+	height: calc(13 * var(--tu));
+	margin: calc(-6.5 * var(--tu)) 0 0 calc(-6.5 * var(--tu));
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.75);
+	box-shadow: 0 0 calc(1 * var(--tu)) rgba(0, 0, 0, 0.4);
+}
+
+.touch-btn {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(14 * var(--tu));
+	height: calc(14 * var(--tu));
+	border-radius: 50%;
+	border: calc(0.5 * var(--tu)) solid rgba(255, 255, 255, 0.6);
+	background: rgba(11, 147, 189, 0.35);
+	color: var(--ss-white, #fff);
+	font-size: calc(5.5 * var(--tu));
+	text-shadow: 0 0 calc(0.8 * var(--tu)) rgba(0, 0, 0, 0.6);
+	box-sizing: border-box;
+
+	// Sized by the button (the page's own rules for icons would make them tiny).
+	i {
+		font-size: 1em !important;
+		line-height: 1;
+		pointer-events: none;
+	}
+
+	&.pressed {
+		background: rgba(11, 147, 189, 0.75);
+		transform: scale(0.94);
+	}
+
+	// The aim toggle, while aiming.
+	&.on {
+		background: rgba(255, 196, 0, 0.6);
+		border-color: rgba(255, 230, 140, 0.9);
+	}
+}
+
+// The right thumb's cluster, in an arc around the fire button.
+.touch-fire {
+	right: calc(16 * var(--tu));
+	bottom: calc(18 * var(--tu));
+	width: calc(26 * var(--tu));
+	height: calc(26 * var(--tu));
+	font-size: calc(10 * var(--tu));
+	background: rgba(200, 40, 40, 0.4);
+
+	&.pressed {
+		background: rgba(220, 50, 50, 0.75);
+	}
+}
+
+.touch-jump {
+	right: calc(3 * var(--tu));
+	bottom: calc(3 * var(--tu));
+	width: calc(18 * var(--tu));
+	height: calc(18 * var(--tu));
+	font-size: calc(7.5 * var(--tu));
+}
+
+.touch-aim {
+	right: calc(4 * var(--tu));
+	bottom: calc(47 * var(--tu));
+	width: calc(16 * var(--tu));
+	height: calc(16 * var(--tu));
+	font-size: calc(6.5 * var(--tu));
+}
+
+.touch-grenade { right: calc(23 * var(--tu)); bottom: calc(50 * var(--tu)); }
+.touch-reload { right: calc(46 * var(--tu)); bottom: calc(38 * var(--tu)); }
+.touch-melee { right: calc(47 * var(--tu)); bottom: calc(17 * var(--tu)); }
+.touch-swap { right: calc(26 * var(--tu)); bottom: calc(2 * var(--tu)); }
+
+// Chat and pause, at the top right in play: the account panel draws them in the egg total's row
+// (account-panel.js), where the pause menu's buttons go and like them (touchButtons.mjs CORNER_CLASS).
+// The panel comes over the touch controls (z-index 8), which would take their taps; the rest of it lets
+// taps through to the controls (a match's #account_panel is pointer-events: none, _account.scss). The
+// FPS and ping go under the row, right-aligned with pause; the row is the buttons' height, 3em
+// (.btn-account-w-icon). _server-map.scss puts the two side by side, and the gap above them. Only in
+// play: paused, the panel is the menu's buttons across the top right.
+html.touch-mode #app.game-screen:not(.is-paused) #account_panel {
+	z-index: 9;
+}
+
+html.touch-mode #game_screen:not(.is-paused) #inGameUI {
+	--corner-row-height: 3em;
+	right: var(--home-screen-r-padding);
+}
+
+.touch-corner {
+	position: relative;
+	pointer-events: auto;
+
+	// Easier to hit than the 3em drawn (34px on a phone): the margin above and below, and half the gap
+	// between the two.
+	&::after {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--ss-space-md)) calc(-1 * var(--ss-space-lg) / 6);
+	}
+}
+
+// Shell streak timers, which sit right of the health: above it instead, centred.
+.touch-mode #egg-breaker-wrap {
+	bottom: calc(15 * var(--tu));
+	transform: translateX(-50%);
+}
+
+// The ammo and weapon, out from under the right thumb: just right of the health, at the bottom.
+.touch-mode #weaponBox {
+	right: auto;
+	left: calc(50% + 9 * var(--tu));
+	bottom: calc(1 * var(--tu));
+	transform-origin: left bottom;
+	transform: scale(0.8);
+}
+
+// No banner ads in touch mode for now (extern.noBannerAds, display-ad.js): their empty boxes go
+// too, which would take room and, invisible, the taps meant for what's under them. (!important:
+// play-panel.js sets .house-small's display inline.)
+.touch-mode {
+	.house-small,
+	.display-ad-header,
+	.respawn-container {
+		display: none !important;
+	}
+}
+
+// The home screen's name field: right of the logo, with a "Your Name" caption over it, rather than over
+// the top of the side menu as on a computer (main-sidebar.js renders it there only in touch mode). The
+// header is wider than the sidebar: the field sits over the top of the middle of the screen, which is
+// empty. The gap above the menu is then only for the Return to game button (.below-return-btn).
+html.touch-mode {
+	.screens-menu-header {
+		display: flex;
+		align-items: center;
+		width: max-content;
+
+		> * {
+			flex: none;
+		}
+	}
+
+	.home-name-field {
+		margin-left: calc(var(--ss-space-xxl) + var(--ss-space-lg));
+		pointer-events: auto;
+
+		// In the flow under its caption: not absolute, raised or slid right like the field over the menu
+		// (player-name-input.js's box_absolute, .ss_name in _main-menu.scss).
+		.ss_name {
+			position: static;
+			top: auto;
+			transform: none;
+			margin: 0 !important;
+		}
+	}
+
+	.home-name-caption {
+		color: var(--ss-white);
+		text-shadow: var(--ss-btn-common-txt-shadow);
+		text-align: center;
+		margin-bottom: var(--ss-space-sm);
+	}
+
+	.main-menu:not(.below-return-btn) {
+		margin-top: 0;
+	}
+}
+
+// No logo over the side menu in a game (main-sidebar.js, .in-game): on the pause screen and the
+// screens it opens. A phone's short screen needs the room, and in a game the logo's link does nothing
+// (onLogoClick). The Return to game button and the menu move up into its place, as far from the top as
+// the logo was.
+html.touch-mode .screens-menu.in-game {
+	padding-top: var(--ss-space-lg);
+
+	.screens-menu-header {
+		display: none;
+	}
+}
+
+// Chick'n Winner on the pause screen (#chw-game-screen): right of the chat box, along the bottom, rather
+// than above it, where a phone's short screen has the side menu. 3em past the box: the chick reaches 2em
+// left of the widget (.chw-home-timer-chick), and its chest hangs below it.
+html.touch-mode .game-screen .chw-home-timer {
+	left: calc(var(--ss-chat-wrapper-width) + 3em);
+	bottom: 2em;
+}
+
+// The box over the egg that turns it to follow the mouse (#paper_doll_container, rustDoll.mjs): on a phone
+// or tablet only in the photo booth, where a finger drags the egg round. On the home and equip screens a
+// finger has nothing to follow, and the box would take the taps meant for what's under it.
+html.touch-mode #app:not(.photo-booth) #paper_doll_container {
+	display: none;
+}
+
+// Held upright: a prompt to turn the device, over everything (the game is played sideways).
+#touchRotate {
+	display: none;
+}
+
+@media (orientation: portrait) {
+	// The page under it is laid out for a screen held sideways (twice as wide as this one): no
+	// scrolling it out from under the prompt.
+	.touch-mode,
+	.touch-mode body {
+		overflow: hidden;
+	}
+
+	.touch-mode #touchRotate {
+		position: fixed;
+		inset: 0;
+		z-index: 100000;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1em;
+		background: #0a5771;
+		color: #fff;
+		font-family: 'Sigmar One', sans-serif;
+		font-size: 1.4em;
+		text-align: center;
+		padding: 2em;
+
+		i {
+			font-size: 4em;
+			animation: touch-rotate 2.4s ease-in-out infinite;
+		}
+	}
+}
+
+@keyframes touch-rotate {
+	0%, 25% { transform: rotate(0deg); }
+	50%, 75% { transform: rotate(-90deg); }
+	100% { transform: rotate(0deg); }
+}
+
+// On a phone or tablet, Profile without the news / Twitch / YouTube panel (media-tabs, in the home
+// screen's right-hand column): its column goes too, so the panel's room is Profile's. Without its 41em
+// minimum (_profile.scss), which is wider than that room on a 16:9 phone.
+html.touch-mode #app.profile-screen {
+	.secondary-aside {
+		display: none;
+	}
+
+	.homescreen-main-wrapper {
+		grid-template-columns: auto;
+	}
+
+	.profile-page-content {
+		min-width: 0;
+	}
+}

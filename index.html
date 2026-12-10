@@ -3,7 +3,10 @@
 <!DOCTYPE html>
 <html lang="en" xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
 	<body>
-		<script>
+		<!-- charset and viewport first: before the loading bar shows (inc-meta.php) -->
+<meta charset="UTF-8" />
+<meta name="viewport" content="minimal-ui, user-scalable=no, initial-scale=1, maximum-scale=1, width=device-width" />
+<meta name="facebook-domain-verification" content="6lfua33vx0abiv1asnt9p13aac29xy" /><script>
     var dynamicContentRoot = '';
     var dynamicContentPrefix = '';
     // const JSCDN = 'https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/';
@@ -17,8 +20,8 @@
     let crazyGamesHouseAdCheck = null;
 </script>
 <script src="https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/app/build.json"></script>
-<script>window.JSCDN="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/";</script>
-<script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/app/checker.js"></script>
+<script>window.JSCDN="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/";</script>
+<script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/app/checker.js"></script>
 <script>const TURNSTILE_SITEKEY = "1x00000000000000000000AA";</script>
 <style>
     /* LoadBar (below): a pill that fills from the left. */
@@ -587,17 +590,15 @@
 
     // Loader.blueWizSrcAlt = 'https://cdn.jsdelivr.net/gh/shellbros/shellbros.github.io/img/blueWizard_logo_borg.webp';
     Loader.show();
-</script><!-- title, seo meta and favicons -->
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="facebook-domain-verification" content="6lfua33vx0abiv1asnt9p13aac29xy" />
+</script>
 
 <meta name="theme-color" content="#0B93BD" />
 <meta name="background-color" content="#0B93BD" />
 
 <link rel="icon" href="favicon.ico" type="image/x-icon">
-<link rel="apple-touch-icon" href="favicon192.png" sizes="192x192" />
-<link rel="icon" href="favicon256.png" sizes="512x512" />
+<!-- Opaque, for an iPhone's home screen (which puts a transparent icon on black) -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180" />
+<link rel="icon" href="favicon512.png" sizes="512x512" />
 
 
 
@@ -817,9 +818,9 @@
         display: none;
     }
 </style><!-- Styles & Fonts -->
-<link href="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/fonts/fonts.css?1796135377" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/fonts/fontawesome/css/all.min.css?1796135377">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/styles/style.min.css?1796325006"><script>
+<link href="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/fonts/fonts.css?1796135377" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/fonts/fontawesome/css/all.min.css?1796135377">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/styles/style.min.css?1796924397"><script>
 function storageFactory(getStorage) {
 
 	const inMemoryStorage = {};
@@ -986,11 +987,9 @@ function storageFactory(getStorage) {
     aiptag.cmd.player = aiptag.cmd.player || [];
 </script>
 
-        <script async src="//api.adinplay.com/libs/aiptag/pub/SSK/shellshock.io/tag.min.js"></script>
-<!-- GTM -->
+        <script async src="//api.adinplay.com/libs/aiptag/pub/SSK/shellshock.io/tag.min.js"></script><!-- GTM -->
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-79NWRZXYCB"></script>
-<script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-79NWRZXYCB"></script><script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
@@ -1079,32 +1078,30 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <script src="https://www.gstatic.com/firebasejs/ui/6.0.2/firebase-ui-auth.js"></script>
 <link type="text/css" rel="stylesheet" href="https://www.gstatic.com/firebasejs/ui/6.0.2/firebase-ui-auth.css" />
 <!-- progressive web app -->
-<!-- <button id="addToHomescreen" style="z-index:333;display: none; position:absolute; top:0px; right: 75%; cursor:pointer;" class="ss_button btn_yolk bevel_yolk">Add to your desktop!</button> -->
+<!-- The game as an app on a phone's home screen (src/client/installApp.js offers it): full screen,
+     held sideways. The installed app starts at the manifest's start_url, which keeps the ads (the old
+     ?utm_source=homescreen, which inc_adinplay.php serves without them, stays as it was for old installs)
+     and, on an iPhone, starts the outside scripts after the page has loaded (inc_app_launch.php).
+     use-credentials: a browser fetches the manifest without the site's login otherwise, so behind
+     one (dev, test, staging) it gets a 401 and the page can't be installed. -->
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
 
 <script>
-    let pwaBlockAds = false;
-
-	// if ('serviceWorker' in navigator) {
-    //             console.log("Will the service worker register?");
-    //             navigator.serviceWorker.register('service-worker.js')
-    //             .then(function(reg){
-    //                     console.log("Yes, it did.");
-    //             }).catch(function(err) {
-    //                     console.log("No it didn't. This happened:", err)
-    //             });
-    // }
-
-    if (window.matchMedia('(display-mode: standalone)').matches) { 
-        pwaBlockAds = 'utm_source' in parsedUrl.query && parsedUrl.query.utm_source === 'homescreen';
-	ga('send', 'event', 'pwa', 'desktop opened');
-    }  
-</script>	
+    // Chrome on Android (and Edge, Samsung Internet) offers to install the page as an app with this
+    // event, which can come before the game's code loads. Its own install bar is held back and the
+    // event kept: the menus' install popup (installApp.js) asks at a better time, after a match.
+    window.installAppEvent = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.installAppEvent = e;
+    });
+</script>
 <!-- Music audio tag -->
 <audio id="theAudio" preload="metadata"></audio>
 <!-- VueJS -->
-<script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/js/vue/vue3.5.41.runtime.global.prod.js"></script><!-- home.js: synchronous so it runs before any inc_vueApp.php PHP <script>
+<script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/js/vue/vue3.5.41.runtime.global.prod.js"></script><!-- home.js: synchronous so it runs before any inc_vueApp.php PHP <script>
      block that references an extracted component or calls Vue.component -->
-<script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@963120e/js/home.js?1796325023"></script>
+<script src="https://cdn.jsdelivr.net/gh/apstudy/mathlete@9ad9912/js/home.js?1796924410"></script>
 <!-- tools and varibles -->
 <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
 <script>
